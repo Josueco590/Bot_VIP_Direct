@@ -53,6 +53,40 @@ def texto_pago():
     t += " y manda tu comprobante."
     return t
 
+async def revisar_vencidos(context):
+    hoy = datetime.now().strftime("%Y-%m-%d")
+    vencidos = []
+    for uid, d in list(usuarios.items()):
+        expira = str(d.get("expira", ""))
+        if expira == "PENDIENTE" or expira == "":
+            continue
+        if expira <= hoy:
+            vencidos.append(uid)
+    for uid in vencidos:
+        nombre = usuarios.get(uid, {}).get("nombre", uid)
+        try:
+            await context.bot.ban_chat_member(GROUP_VIP_ID, int(uid))
+            await context.bot.unban_chat_member(GROUP_VIP_ID, int(uid))
+        except:
+            pass
+        if uid in usuarios:
+            del usuarios[uid]
+        historial.append({
+            "fecha": datetime.now().strftime("%d/%m %H:%M"),
+            "accion": "VENCIDO AUTO",
+            "nombre": str(nombre),
+            "user_id": uid
+        })
+        guardar()
+        try:
+            await context.bot.send_message(ADMIN_ID, "Se acabo su VIP y lo saque solo: " + str(nombre) + " ID " + str(uid))
+        except:
+            pass
+        try:
+            await context.bot.send_message(int(uid), "Tu acceso VIP termino. Si quieres renovar, manda tu comprobante aqui.")
+        except:
+            pass
+
 async def start(update, context):
     await update.message.reply_text(
         "Hola, soy el bot VIP de Mich Ivy.\n\n" + texto_pago(),
@@ -254,6 +288,8 @@ def main():
     app.add_handler(CommandHandler("chat", chat_cmd))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, recibir_mensaje))
+    if app.job_queue:
+        app.job_queue.run_repeating(revisar_vencidos, interval=3600, first=10)
     print("Bot VIP Directo corriendo...")
     app.run_polling(drop_pending_updates=True)
 
