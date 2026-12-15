@@ -57,7 +57,6 @@ def contiene(texto_norm, palabras):
 
 TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\nBienvenido a mi espacio más exclusivo. 😈💋\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n🎀 VENTA DE TANGAS USADAS 🎀\n\n🇲🇽 México: $900 MXN\n🇺🇸 USA: $130 USD\n\n📦 ¡Envío incluido!\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
 
-# Numeros en HTML <code> = azul para copiar. Asi si se ve azul en modo negocio.
 TEXTO_PAGOS_COMPLETO = "💖 ¡MÉTODOS DE PAGO! 💖\n\nElige el método de pago que más te convenga, amor. 💋\n\n━━━━━━━━━━━━━━\n\n🇲🇽 MÉTODOS DE PAGO — MÉXICO\n\n💳 1. TRANSFERENCIA BANCARIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n🔢 CLABE:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + CLABE + "</code>\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu nombre de usuario de Telegram.\n\n💰 Precio Grupo VIP: $200 MXN\n\n📍 2. PAGO EN EFECTIVO — " + TIENDA_NOMBRE + "\n\n💳 Número de tarjeta:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + TARJETA + "</code>\n\n💰 Precio Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n🇺🇸 MÉTODOS DE PAGO — USA\n\n💸 1. " + REM_NOMBRE + "\n\n💕 Escribe la palabra " + REM_NOMBRE + " y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas usadas: $130 USD\n\n💳 2. " + PP_NOMBRE + " + COMISIÓN\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n🎀 Tangas usadas: $140 USD\n\n✨ Precios finales con comisión incluida.\n📦 En el caso de las tangas, también incluye el envío.\n\n━━━━━━━━━━━━━━\n\n💌 ¡IMPORTANTE, AMOR!\n\nUna vez realizado tu pago:\n\n1. 💖 Escribe “YA PAGUÉ”.\n2. 📸 Envía una fotografía de tu comprobante de pago aquí mismo.\n3. 🎀 Espera la confirmación para continuar con tu acceso.\n\n💕 ¡Muchas gracias por tu compra y por apoyar mi contenido!\n\n💋 Mich Ivy"
 
 TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago y obtener los datos para realizar tu compra.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
@@ -91,19 +90,31 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         except Exception as e:
             print(f"Error enviar: {e}")
 
-# SOLO 3 AVISOS: comprobante, ayuda, 【entity-remitly¦canonical_name=Remitly】. Sin botones. Sin Ver Historial. Sin Abrir Chat.
-async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, msg_para_reenviar=None, chat_origen=None):
+# SOLO 3 AVISOS: comprobante, ayuda, remitly.
+# ABRIR CHAT con tg://openmessage = abre directo el chat, NO el perfil.
+# Sin VER HISTORIAL.
+async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None):
     try:
-        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}", None)
-        # Reenviar comprobante / foto / mensaje tal cual, para que al tocar el nombre de arriba te abra directo su chat
-        if msg_para_reenviar is not None and chat_origen is not None:
+        username = usuarios.get(user_id, {}).get("username")
+        if username:
+            url_chat = f"https://t.me/{username}"
+        else:
+            url_chat = f"tg://openmessage?user_id={user_id}"
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)]])
+        # 1. Aviso con boton ABRIR CHAT
+        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}", kb)
+        # 2. Si hay foto de comprobante, te la mando como foto aparte, con el mismo boton
+        if photo_file_id:
             try:
-                await context.bot.forward_message(chat_id=ADMIN_ID, from_chat_id=chat_origen, message_id=msg_para_reenviar)
-            except Exception:
+                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}", reply_markup=kb)
+            except Exception as e:
+                print(f"Error enviar foto comprobante a admin: {e}")
+                # Intento 2: bajar el archivo y reenviarlo
                 try:
-                    await context.bot.copy_message(chat_id=ADMIN_ID, from_chat_id=chat_origen, message_id=msg_para_reenviar)
-                except Exception as e:
-                    print(f"Error reenviar comprobante: {e}")
+                    f = await context.bot.get_file(photo_file_id)
+                    await context.bot.send_photo(chat_id=ADMIN_ID, photo=f.file_path, caption=f"📸 Comprobante de {nombre} (ID: {user_id})", reply_markup=kb)
+                except Exception as e2:
+                    print(f"Error segundo intento foto: {e2}")
     except Exception as e:
         print(f"Error avisar admin: {e}")
 
@@ -123,7 +134,6 @@ async def botones(update, context):
         await q.answer()
     except Exception:
         pass
-    user = q.from_user
     data = q.data or ""
     if data.startswith("agregar_"):
         parts = data.split("_")
@@ -190,7 +200,7 @@ async def cmd_aprobar(update, context):
     except Exception:
         await update.message.reply_text("Uso: /aprobar ID")
 
-async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False, msg_original=None, chat_origen=None):
+async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False, photo_file_id=None):
     texto_norm = normalizar(texto)
     usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "ultimo_tema": "vip"})
     usuarios[uid]["nombre"] = nombre
@@ -198,13 +208,15 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 1. AYUDA GANA SIEMPRE -> SI AVISA, sin botones, y te reenvia su mensaje para que toques y entres a su chat
+    # 1. AYUDA GANA SIEMPRE -> SI AVISA + ABRIR CHAT + foto si mando foto
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
-        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", msg_para_reenviar=msg_original, chat_origen=chat_origen)
+        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", photo_file_id=photo_file_id)
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
-    # 2. YA PAGUE / COMPROBANTE -> SI AVISA + te reenvia la imagen + cliente recibe mensaje nuevo
+    # 2. YA PAGUE / COMPROBANTE -> SI AVISA + TE MANDA LA FOTO + cliente recibe mensaje nuevo
+    # Importante: si solo escribe "Ya pagué" sin foto, te avisa con ABRIR CHAT para que le pidas la foto.
+    # Si manda solo foto sin texto, tambien entra aqui por msg_photo=True y te manda la foto.
     if contiene(texto_norm, ["ya pague", "ya pagu", "ya page", "ya pag", "comprobante", "comprovante", "capture", "captura", "ticket", "transferi", "transferencia", "deposite", "pago hecho", "ya deposite"]) or msg_photo:
         ultimo = usuarios[uid].get("ultimo_tema", "vip")
         estado = usuarios[uid].get("estado", "")
@@ -212,13 +224,13 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
             tipo = "tanga"
         else:
             tipo = "vip"
-        await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}", msg_para_reenviar=msg_original, chat_origen=chat_origen)
+        await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}", photo_file_id=photo_file_id)
         await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
         return
-    # 3. REMITLY -> SI AVISA
+    # 3. REMITLY -> SI AVISA + ABRIR CHAT
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
-        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos", msg_para_reenviar=msg_original, chat_origen=chat_origen)
+        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos", photo_file_id=photo_file_id)
         await responder_func(TEXTO_REMITLY_INFO, None)
         return
     # 4. ENCUENTROS -> NO AVISA
@@ -234,7 +246,6 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
     # 6. PAGAR -> NO AVISA, en HTML para que el azul si salga
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
         await responder_func(TEXTO_PAGOS_COMPLETO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        # Numeros solos en azul para copiar super facil
         await responder_func(f"🔵 CLABE para copiar:\n<code>{CLABE}</code>", None, parse_mode=ParseMode.HTML)
         await responder_func(f"🔵 Tarjeta para copiar:\n<code>{TARJETA}</code>", None, parse_mode=ParseMode.HTML)
         return
@@ -264,6 +275,8 @@ async def recibir_mensaje(update, context):
     es_sticker = bool(getattr(msg, "sticker", None))
     if es_sticker:
         texto = "sticker"
+    fotos = getattr(msg, "photo", None)
+    photo_file_id = fotos[-1].file_id if fotos else None
     async def responder(texto_resp, markup=None, **kw):
         pm = kw.pop("parse_mode", None)
         try:
@@ -273,7 +286,7 @@ async def recibir_mensaje(update, context):
                 await msg.reply_text(texto_resp, reply_markup=None, **kw)
             except Exception as e:
                 print(e)
-    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(msg, "photo", None)), responder, es_sticker=es_sticker, msg_original=msg.message_id, chat_origen=msg.chat_id)
+    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(fotos), responder, es_sticker=es_sticker, photo_file_id=photo_file_id)
 
 async def recibir_business(update, context):
     bm = getattr(update, "business_message", None)
@@ -293,6 +306,8 @@ async def recibir_business(update, context):
     es_sticker = bool(getattr(bm, "sticker", None))
     if es_sticker:
         texto = "sticker"
+    fotos = getattr(bm, "photo", None)
+    photo_file_id = fotos[-1].file_id if fotos else None
     async def responder(texto_resp, markup=None, **kw):
         pm = kw.pop("parse_mode", None)
         try:
@@ -302,7 +317,7 @@ async def recibir_business(update, context):
                 await context.bot.send_message(chat_id=user.id, text=texto_resp, reply_markup=None, business_connection_id=bc_id, **kw)
             except Exception as e:
                 print(f"Error responder business: {e}")
-    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(bm, "photo", None)), responder, es_sticker=es_sticker, msg_original=getattr(bm, "message_id", None), chat_origen=getattr(getattr(bm, "chat", None), "id", user.id))
+    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(fotos), responder, es_sticker=es_sticker, photo_file_id=photo_file_id)
 
 async def recibir_conexion(update, context):
     return
