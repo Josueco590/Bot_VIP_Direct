@@ -90,31 +90,22 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         except Exception as e:
             print(f"Error enviar: {e}")
 
-# SOLO 3 AVISOS: comprobante, ayuda, remitly.
-# ABRIR CHAT con tg://openmessage = abre directo el chat, NO el perfil.
-# Sin VER HISTORIAL.
 async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None):
     try:
         username = usuarios.get(user_id, {}).get("username")
         if username:
             url_chat = f"https://t.me/{username}"
+            nota_chat = "Si tiene @usuario, ABRIR CHAT abre directo su chat. Si no tiene @usuario, en iPhone abre su perfil por límite de Telegram, mejor usa RESPONDER aquí mismo."
         else:
             url_chat = f"tg://openmessage?user_id={user_id}"
+            nota_chat = "Este cliente NO tiene @usuario. En iPhone el botón te puede abrir su perfil. Para hablarle directo, dale RESPONDER a este mensaje y escribe, el bot se lo manda."
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)]])
-        # 1. Aviso con boton ABRIR CHAT
-        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}", kb)
-        # 2. Si hay foto de comprobante, te la mando como foto aparte, con el mismo boton
+        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}\n\n↩️ Para contestarle SIN abrir su chat: deja apretado este mensaje > Responder > escribe. El bot se lo manda a él.", kb)
         if photo_file_id:
             try:
-                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}", reply_markup=kb)
+                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}\n\n↩️ Dale Responder a este mensaje para contestarle.", reply_markup=kb)
             except Exception as e:
-                print(f"Error enviar foto comprobante a admin: {e}")
-                # Intento 2: bajar el archivo y reenviarlo
-                try:
-                    f = await context.bot.get_file(photo_file_id)
-                    await context.bot.send_photo(chat_id=ADMIN_ID, photo=f.file_path, caption=f"📸 Comprobante de {nombre} (ID: {user_id})", reply_markup=kb)
-                except Exception as e2:
-                    print(f"Error segundo intento foto: {e2}")
+                print(f"Error enviar foto comprobante: {e}")
     except Exception as e:
         print(f"Error avisar admin: {e}")
 
@@ -200,6 +191,20 @@ async def cmd_aprobar(update, context):
     except Exception:
         await update.message.reply_text("Uso: /aprobar ID")
 
+async def cmd_responder(update, context):
+    if not update.message or update.message.from_user.id != ADMIN_ID:
+        return
+    try:
+        target = int(context.args[0])
+        texto = " ".join(context.args[1:])
+        if not texto:
+            await update.message.reply_text("Uso: /responder ID mensaje")
+            return
+        await enviar_seguro(context.bot, target, texto, None)
+        await update.message.reply_text(f"✅ Enviado a {target}")
+    except Exception:
+        await update.message.reply_text("Uso: /responder ID mensaje\nEjemplo: /responder 8864303511 Hola amor, ya te agrego")
+
 async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False, photo_file_id=None):
     texto_norm = normalizar(texto)
     usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "ultimo_tema": "vip"})
@@ -208,15 +213,11 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 1. AYUDA GANA SIEMPRE -> SI AVISA + ABRIR CHAT + foto si mando foto
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
         await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", photo_file_id=photo_file_id)
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
-    # 2. YA PAGUE / COMPROBANTE -> SI AVISA + TE MANDA LA FOTO + cliente recibe mensaje nuevo
-    # Importante: si solo escribe "Ya pagué" sin foto, te avisa con ABRIR CHAT para que le pidas la foto.
-    # Si manda solo foto sin texto, tambien entra aqui por msg_photo=True y te manda la foto.
     if contiene(texto_norm, ["ya pague", "ya pagu", "ya page", "ya pag", "comprobante", "comprovante", "capture", "captura", "ticket", "transferi", "transferencia", "deposite", "pago hecho", "ya deposite"]) or msg_photo:
         ultimo = usuarios[uid].get("ultimo_tema", "vip")
         estado = usuarios[uid].get("estado", "")
@@ -227,29 +228,24 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}", photo_file_id=photo_file_id)
         await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
         return
-    # 3. REMITLY -> SI AVISA + ABRIR CHAT
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
         await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos", photo_file_id=photo_file_id)
         await responder_func(TEXTO_REMITLY_INFO, None)
         return
-    # 4. ENCUENTROS -> NO AVISA
     if contiene(texto_norm, ["encuentro", "vernos", "ver nos", "salir", "cita", "hotel", "motel", "en persona", "videollamada", "video llamada", "videollamadas", "escort", "scort", "servicio", "sexo en vivo", "llamada"]):
         await responder_func(TEXTO_ENCUENTROS, None)
         return
-    # 5. TANGAS -> NO AVISA
     if contiene(texto_norm, ["tanga", "tangas", "panty", "panties", "pantis", "calzon", "ropa interior", "usada", "usadas"]):
         usuarios[uid]["ultimo_tema"] = "tanga"
         usuarios[uid]["estado"] = "tanga"
         await responder_func(TEXTO_TANGAS_INFO, None)
         return
-    # 6. PAGAR -> NO AVISA, en HTML para que el azul si salga
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
         await responder_func(TEXTO_PAGOS_COMPLETO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         await responder_func(f"🔵 CLABE para copiar:\n<code>{CLABE}</code>", None, parse_mode=ParseMode.HTML)
         await responder_func(f"🔵 Tarjeta para copiar:\n<code>{TARJETA}</code>", None, parse_mode=ParseMode.HTML)
         return
-    # 7. INFO GENERAL -> NO AVISA
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
@@ -258,7 +254,6 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 8. TODO LO DEMAS -> menu reintegracion, SIN AVISAR
     await responder_func(TEXTO_MENU_REINTEGRACION, None)
     return
 
@@ -267,7 +262,28 @@ async def recibir_mensaje(update, context):
     if not msg or getattr(msg.chat, "type", "") != "private":
         return
     user = msg.from_user
-    if not user or user.id == ADMIN_ID:
+    # ADMIN RESPONDE AL BOT: si le das Responder al aviso del bot, se lo manda al cliente
+    if user and user.id == ADMIN_ID:
+        reply = getattr(msg, "reply_to_message", None)
+        texto_admin = (getattr(msg, "text", "") or getattr(msg, "caption", "") or "").strip()
+        # Si es respuesta a un aviso del bot, saca el ID del texto del aviso
+        if reply and reply.text:
+            m = re.search(r"\(ID:\s*(\d+)\)", reply.text or "")
+            if m:
+                target = int(m.group(1))
+                fotos_admin = getattr(msg, "photo", None)
+                if fotos_admin:
+                    try:
+                        await context.bot.send_photo(chat_id=target, photo=fotos_admin[-1].file_id, caption=texto_admin if texto_admin else None)
+                    except Exception:
+                        await enviar_seguro(context.bot, target, texto_admin, None)
+                else:
+                    await enviar_seguro(context.bot, target, texto_admin, None)
+                await msg.reply_text(f"✅ Enviado a {target}")
+                return
+        # Si no es respuesta, no hacer nada, para no romper tus comandos
+        return
+    if not user:
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["username"] = getattr(user, "username", None)
@@ -340,6 +356,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("agregar", cmd_agregar))
     app.add_handler(CommandHandler("aprobar", cmd_aprobar))
+    app.add_handler(CommandHandler("responder", cmd_responder))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     print("Bot VIP Directo - Live")
