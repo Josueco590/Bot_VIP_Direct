@@ -1,292 +1,244 @@
 import os
-import json
-import logging
 import threading
-from datetime import datetime, timedelta, timezone
+import json
+import asyncio
+from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+BOT_TOKEN = os.environ.get("BOT_TOKEN")
+ADMIN_ID = 8737553272
+GROUP_VIP_ID = -1002176820843
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "8737553272"))
-GROUP_VIP_ID = int(os.environ.get("GROUP_VIP_ID", "-1002176820843"))
-PORT = int(os.environ.get("PORT", "10000"))
+CLABE = "014470140190434923"
+BENEFICIARIO = "Michelle Heras"
+BANCO = "Santander"
+TARJETA = "4915669550533218"
 
-DB_FILE = "subs.json"
+# Memoria simple
+usuarios = {}  # user_id -> {"nombre":..., "username":..., "expira": "YYYY-MM-DD"}
+historial = []  # lista de dicts
+esperando_dias = set()  # admin ids esperando escribir dias
+
 app_flask = Flask(__name__)
 
-@app_flask.route("/", methods=["GET"])
-def home():
-    return "Bot VIP Directo OK", 200
+@app_flask.route("/")
+def index():
+    return "Bot VIP Directo Activo", 200
 
-def run_flask():
-    app_flask.run(host="0.0.0.0", port=PORT)
-
-def cargar():
+def guardar():
     try:
-        with open(DB_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except:
-        return {}
-
-def guardar(data):
-    try:
-        with open(DB_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        logger.error(f"Error guardando: {e}")
-
-def es_admin(user_id):
-    return int(user_id) == int(ADMIN_ID)
-
-def formato_fecha(dt):
-    return dt.strftime("%d/%m/%Y %H:%M")
-
-def botones_vip(uid):
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("✅ AGREGAR 1 MES", callback_data=f"add_{uid}_30")],
-        [InlineKeyboardButton("✏️ AGREGAR OTROS DÍAS", callback_data=f"custom_{uid}")],
-        [InlineKeyboardButton("💬 ABRIR CHAT", url=f"tg://user?id={uid}")],
-        [InlineKeyboardButton("❌ RECHAZAR", callback_data=f"rej_{uid}")],
-    ])
-
-async def avisar_admin(context, user, texto, tipo="MENSAJE"):
-    try:
-        nombre = user.first_name or "Sin nombre"
-        username = f"@{user.username}" if user.username else "@sin_usuario"
-        uid = user.id
-        mensaje = f"📩 <b>{tipo}</b>\n\nDe: {nombre} ({username})\nID: <code>{uid}</code>\n\n{texto}"
-        await context.bot.send_message(chat_id=ADMIN_ID, text=mensaje, parse_mode="HTML", reply_markup=botones_vip(uid))
-    except Exception as e:
-        logger.error(f"Error avisando admin: {e}")
-
-async def agregar_usuario_real(context, uid, dias, nombre_cliente=""):
-    subs = cargar()
-    vence = datetime.now(timezone.utc) + timedelta(days=dias)
-    subs[str(uid)] = {"nombre": nombre_cliente, "dias": dias, "inicio": datetime.now(timezone.utc).isoformat(), "vence": vence.isoformat()}
-    guardar(subs)
-    link = ""
-    error_agregar = ""
-    try:
-        invite = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=vence, name=f"VIP {uid} {dias}d")
-        link = invite.invite_link
-    except Exception as e:
-        error_agregar = str(e)
-        logger.error(f"No se pudo crear link: {e}")
-    try:
-        if link:
-            if dias == 30:
-                texto_cliente = f"🎉 ¡Listo amor! Ya estás dentro del VIP por 1 MES 🔥\n\n👉 Entra aquí: {link}\n\nVence el: {formato_fecha(vence)}"
-            elif dias == 1:
-                texto_cliente = f"🎉 ¡Listo amor! Ya estás dentro del VIP por 1 DÍA 🔥\n\n👉 Entra aquí: {link}\n\nVence el: {formato_fecha(vence)}"
-            else:
-                texto_cliente = f"🎉 ¡Listo amor! Ya estás dentro del VIP por {dias} DÍAS 🔥\n\n👉 Entra aquí: {link}\n\nVence el: {formato_fecha(vence)}"
-            await context.bot.send_message(chat_id=uid, text=texto_cliente, parse_mode="HTML")
-        else:
-            await context.bot.send_message(chat_id=uid, text=f"🎉 ¡Listo amor! Ya estás aceptado en el VIP por {dias} días 🔥\n\nEscríbenos aquí para pasarte el acceso.", parse_mode="HTML")
-    except Exception as e:
-        logger.error(f"No se pudo avisar al cliente: {e}")
-    return link, error_agregar, vence
-
-async def quitar_usuario_real(context, uid):
-    subs = cargar()
-    if str(uid) in subs:
-        del subs[str(uid)]
-        guardar(subs)
-    try:
-        await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=int(uid))
-        await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=int(uid))
-    except Exception as e:
-        logger.error(f"No se pudo sacar: {e}")
-    try:
-        await context.bot.send_message(chat_id=int(uid), text="Hola amor, tu acceso VIP terminó / fue retirado. Si quieres renovar, escribe Pagar 💖")
+        with open("datos.json", "w") as f:
+            json.dump({"usuarios": usuarios, "historial": historial}, f)
     except:
         pass
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if es_admin(update.effective_user.id):
-        await update.message.reply_text("👑 Panel Admin\n\n/agregar ID DIAS - Ej: /agregar 8864303511 30 = 1 mes\n/agregar ID DIAS - Ej: /agregar 8864303511 5 = otros días\n/quitar ID\n/ver ID\n/historial")
-        return
-    await update.message.reply_text("¿Ya quieres entrar al VIP? 🔥\n\nEscribe:\n• Pagar - para ver los datos de pago\n• Ya pagué - si ya hiciste tu pago\n• Ayuda - si tienes una duda")
+def cargar():
+    global usuarios, historial
+    try:
+        with open("datos.json") as f:
+            d = json.load(f)
+            usuarios = d.get("usuarios", {})
+            historial = d.get("historial", [])
+    except:
+        pass
 
-async def pagar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    texto = "💖 <b>Datos para pagar VIP</b>\n\nCLABE:\n<code>014470140190434923</code>\n\nTARJETA:\n<code>4915669550533218</code>\n\nA nombre de: Michelle Heras Santander\n\nCuando pagues escribe <b>Ya pagué</b> y manda tu comprobante aquí."
-    await update.message.reply_text(texto, parse_mode="HTML")
-    if not es_admin(update.effective_user.id):
-        await avisar_admin(context, update.effective_user, "Pidió datos de Pagar", "PAGAR")
+def texto_pago():
+    return (
+        "💎 *ACCESO VIP*\n\n"
+        "Para entrar manda tu comprobante aquí mismo.\n\n"
+        "💳 *TRANSFERENCIA:*\n"
+        f"CLABE: `{CLABE}`\n"
+        f"Beneficiario: {BENEFICIARIO}\n"
+        f"Banco: {BANCO}\n\n"
+        "💳 *TARJETA:*\n"
+        f"`{TARJETA}`\n\n"
+        "Cuando ya pagues escribe *Ya pagué* y manda tu comprobante."
+    )
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Hola 😈 Soy el bot VIP de Mich Ivy.\n\n" + texto_pago(),
+        parse_mode="Markdown"
+    )
 
 async def id_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(f"ID de este chat: <code>{update.effective_chat.id}</code>\nTu ID: <code>{update.effective_user.id}</code>", parse_mode="HTML")
+    u = update.effective_user
+    await update.message.reply_text(f"Tu ID es: `{u.id}`\nNombre: {u.first_name}\nUsername: @{u.username}", parse_mode="Markdown")
 
-async def ayuda_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Escríbenos aquí tu duda amor, te contestamos lo más rápido posible 💖")
-    if not es_admin(update.effective_user.id):
-        await avisar_admin(context, update.effective_user, "Pidió Ayuda", "AYUDA")
-
-async def agregar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not es_admin(update.effective_user.id):
+async def ver(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
         return
-    if len(context.args) < 1:
-        await update.message.reply_text("Uso: /agregar ID DIAS\n/agregar 8864303511 30 = 1 mes\n/agregar 8864303511 5 = otros días, tú pones el número")
+    if not usuarios:
+        await update.message.reply_text("No hay usuarios VIP registrados.")
         return
-    try:
-        uid = int(context.args[0])
-        dias = int(context.args[1]) if len(context.args) > 1 else 30
-    except:
-        await update.message.reply_text("ID o días inválidos. Ejemplo: /agregar 8864303511 30")
-        return
-    if dias < 1 or dias > 365:
-        await update.message.reply_text("Pon entre 1 y 365 días.")
-        return
-    link, err, vence = await agregar_usuario_real(context, uid, dias)
-    label = "1 MES" if dias == 30 else f"{dias} DÍAS"
-    if link:
-        await update.message.reply_text(f"✅ Agregado por {label}\nID: {uid}\nVence: {formato_fecha(vence)}\nLink enviado al cliente: {link}")
-    else:
-        await update.message.reply_text(f"✅ Registrado por {label}\nID: {uid}\nVence: {formato_fecha(vence)}\n⚠️ No se pudo crear link automático ({err})")
-
-async def quitar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not es_admin(update.effective_user.id):
-        return
-    if len(context.args) < 1:
-        await update.message.reply_text("Uso: /quitar ID\nEjemplo: /quitar 8864303511")
-        return
-    try:
-        uid = int(context.args[0])
-    except:
-        await update.message.reply_text("ID inválido")
-        return
-    await quitar_usuario_real(context, uid)
-    await update.message.reply_text(f"❌ Quitado del VIP\nID: {uid}\nYa se sacó del canal si el bot es admin.")
-
-async def ver_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not es_admin(update.effective_user.id):
-        return
-    if len(context.args) < 1:
-        await update.message.reply_text("Uso: /ver ID")
-        return
-    subs = cargar()
-    uid = context.args[0]
-    if uid not in subs:
-        await update.message.reply_text(f"ID {uid} no está en VIP.")
-        return
-    info = subs[uid]
-    vence = datetime.fromisoformat(info["vence"])
-    ahora = datetime.now(timezone.utc)
-    dias_rest = (vence - ahora).days
-    await update.message.reply_text(f"👤 {info.get('nombre','')}\nID: {uid}\nDías contratados: {info.get('dias')}\nVence: {formato_fecha(vence)}\nLe quedan aprox: {dias_rest} días")
+    txt = "👥 *VIP ACTIVOS:*\n\n"
+    for uid, d in usuarios.items():
+        txt += f"• {d.get('nombre')} (@{d.get('username')}) - ID `{uid}` - Expira: {d.get('expira')}\n"
+    await update.message.reply_text(txt, parse_mode="Markdown")
 
 async def historial_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not es_admin(update.effective_user.id):
+    if update.effective_user.id != ADMIN_ID:
         return
-    subs = cargar()
-    if not subs:
-        await update.message.reply_text("No hay nadie en VIP todavía.")
+    if not historial:
+        await update.message.reply_text("Historial vacío.")
         return
-    texto = "📋 <b>VIP ACTIVOS</b>\n\n"
-    for uid, info in subs.items():
-        vence = datetime.fromisoformat(info["vence"])
-        texto += f"• {info.get('nombre','')} - ID: <code>{uid}</code> - Vence: {formato_fecha(vence)} - {info.get('dias')} días\n"
-    await update.message.reply_text(texto, parse_mode="HTML")
+    txt = "📜 *HISTORIAL:*\n\n"
+    for h in historial[-30:]:
+        txt += f"{h.get('fecha')} - {h.get('accion')} - {h.get('nombre')} ({h.get('user_id')})\n"
+    await update.message.reply_text(txt, parse_mode="Markdown")
 
-async def chat_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not es_admin(update.effective_user.id):
+async def quitar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
         return
-    if len(context.args) < 1:
-        await update.message.reply_text("Uso: /chat ID")
+    if not context.args:
+        await update.message.reply_text("Uso: /quitar ID_DEL_USUARIO\nEjemplo: /quitar 8864303511")
         return
     uid = context.args[0]
-    await update.message.reply_text(f"Para abrir el chat de {uid}, dale click aquí: tg://user?id={uid}")
+    try:
+        await context.bot.ban_chat_member(GROUP_VIP_ID, int(uid))
+        await context.bot.unban_chat_member(GROUP_VIP_ID, int(uid))
+    except Exception as e:
+        await update.message.reply_text(f"No lo pude sacar del canal, pero lo borro de la lista. Error: {e}")
+    nombre = usuarios.get(uid, {}).get("nombre", uid)
+    if uid in usuarios:
+        del usuarios[uid]
+    historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "QUITADO", "nombre": str(nombre), "user_id": uid})
+    guardar()
+    await update.message.reply_text(f"❌ {nombre} quitado del VIP.")
+    try:
+        await context.bot.send_message(int(uid), "Tu acceso VIP terminó. Si quieres renovar, manda tu comprobante aquí.")
+    except:
+        pass
 
-async def manejar_texto(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not update.message or not update.message.text:
+async def agregar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
         return
-    user = update.effective_user
-    texto = update.message.text.strip()
-    bajo = texto.lower()
-    if es_admin(user.id) and update.effective_chat.type == "private":
-        if texto.startswith("/"):
+    if len(context.args) < 2:
+        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 8864303511 30")
+        return
+    uid = context.args[0]
+    try:
+        dias = int(context.args[1])
+    except:
+        await update.message.reply_text("Los días deben ser número. Ejemplo: /agregar 8864303511 30")
+        return
+    await agregar_usuario(context, uid, dias, update)
+
+async def agregar_usuario(context, uid, dias, update_or_query):
+    expira = (datetime.now() + timedelta(days=dias)).strftime("%Y-%m-%d")
+    # Nombre guardado si ya existe, si no usa el ID
+    nombre = usuarios.get(str(uid), {}).get("nombre", str(uid))
+    username = usuarios.get(str(uid), {}).get("username", "")
+    usuarios[str(uid)] = {"nombre": nombre, "username": username, "expira": expira}
+    historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": f"AGREGADO {dias} DIAS", "nombre": str(nombre), "user_id": str(uid)})
+    guardar()
+    # Crear link único
+    try:
+        link = await context.bot.create_chat_invite_link(GROUP_VIP_ID, member_limit=1, name=f"VIP {uid} {dias}d")
+        invite = link.invite_link
+    except Exception as e:
+        invite = f"Error creando link: {e}\nPide al bot estar admin del canal con permiso de invitar."
+    # Avisar al cliente
+    try:
+        await context.bot.send_message(int(uid), f"✅ ¡Listo! Ya tienes acceso VIP por {dias} días, hasta {expira}.\n\nEntra aquí (solo tú puedes usarlo, 1 sola vez):\n{invite}")
+    except Exception as e:
+        print(f"No pude avisar al cliente {uid}: {e}")
+    # Avisar al admin
+    msg = f"✅ Agregado {nombre} ({uid}) por {dias} días hasta {expira}.\nLink: {invite}"
+    if hasattr(update_or_query, "message") and update_or_query.message:
+        await update_or_query.message.reply_text(msg)
+    else:
+        await context.bot.send_message(ADMIN_ID, msg)
+
+async def chat_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    if len(context.args) < 2:
+        await update.message.reply_text("Uso: /chat ID mensaje\nEjemplo: /chat 8864303511 Hola, ya te agregué")
+        return
+    uid = context.args[0]
+    texto = " ".join(context.args[1:])
+    try:
+        await context.bot.send_message(int(uid), texto)
+        await update.message.reply_text("Mensaje enviado.")
+    except Exception as e:
+        await update.message.reply_text(f"No se pudo enviar: {e}")
+
+async def recibir_mensaje(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    msg = update.message
+    # Si es el admin escribiendo días después de pulsar AGREGAR OTROS DÍAS
+    if u.id == ADMIN_ID and u.id in esperando_dias and msg.text and msg.text.isdigit():
+        esperando_dias.discard(u.id)
+        # El último usuario pendiente está guardado en context.bot_data
+        uid_pendiente = context.bot_data.get("pendiente_uid")
+        if uid_pendiente:
+            await agregar_usuario(context, uid_pendiente, int(msg.text), update)
             return
-        await update.message.reply_text("Eres admin 👑 Usa /agregar ID DIAS o los botones de los avisos.")
+        else:
+            await msg.reply_text("Ya no tengo usuario pendiente. Pulsa el botón de nuevo.")
+            return
+    # Si es el admin, no reenviar
+    if u.id == ADMIN_ID:
         return
-    if "pagar" in bajo or bajo == "pago":
-        await pagar_cmd(update, context)
-        return
-    if "ya pag" in bajo:
-        await update.message.reply_text("Perfecto amor 💖 Mándame foto de tu comprobante aquí mismo para revisarlo.")
-        await avisar_admin(context, user, "Dijo: Ya pagué - Esperando comprobante", "YA PAGUÉ")
-        return
-    if "ayuda" in bajo:
-        await ayuda_cmd(update, context)
-        return
-    await update.message.reply_text("Recibido amor 💖 Te contestamos en un momento.")
-    await avisar_admin(context, user, texto, "MENSAJE")
-
-async def manejar_foto(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    if es_admin(user.id):
-        return
-    await update.message.reply_text("Gracias amor 💖 Ya recibimos tu comprobante, lo revisamos y te avisamos.")
+    texto = msg.text or msg.caption or ""
+    # Guardar nombre para cuando lo agregues
+    usuarios.setdefault(str(u.id), {"nombre": u.first_name, "username": u.username or "", "expira": "PENDIENTE"})
+    # Notificar al admin SIEMPRE
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("✅ AGREGAR 1 MES", callback_data=f"add_30_{u.id}")],
+        [InlineKeyboardButton("📅 AGREGAR OTROS DÍAS", callback_data=f"add_custom_{u.id}")],
+        [InlineKeyboardButton("💬 CHAT", callback_data=f"chat_{u.id}")],
+    ])
+    aviso = f"🔔 *NUEVO MENSAJE VIP*\n\n👤 {u.first_name}\nUsername: @{u.username}\nID: `{u.id}`\n\nMensaje: {texto}"
     try:
-        caption = f"📸 <b>COMPROBANTE NUEVO</b>\n\nDe: {user.first_name} (@{user.username or 'sin_usuario'})\nID: <code>{user.id}</code>"
-        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=caption, parse_mode="HTML", reply_markup=botones_vip(user.id))
+        if msg.photo:
+            await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, parse_mode="Markdown", reply_markup=kb)
+        else:
+            await context.bot.send_message(ADMIN_ID, aviso, parse_mode="Markdown", reply_markup=kb)
     except Exception as e:
-        logger.error(f"Error reenviando foto: {e}")
-        await avisar_admin(context, user, "Mandó comprobante pero no se pudo reenviar la foto", "COMPROBANTE")
+        print(f"Error avisando admin: {e}")
+    # Responder al cliente
+    if "ya pag" in texto.lower() or msg.photo:
+        await msg.reply_text("✅ Recibido. Ya le avisé a Mich, en un momento te agregan.\n\n" + texto_pago(), parse_mode="Markdown")
+    else:
+        await msg.reply_text("✅ Recibido, ya le avisé a Mich.\n\nSi ya pagaste, escribe *Ya pagué* y manda tu comprobante.\n\n" + texto_pago(), parse_mode="Markdown")
 
-async def manejar_boton(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-    if not es_admin(query.from_user.id):
-        await query.edit_message_text("Solo la admin puede usar este botón.")
-        return
-    data = query.data
-    try:
-        if data.startswith("add_"):
-            _, uid_str, dias_str = data.split("_")
-            uid = int(uid_str)
-            dias = int(dias_str)
-            link, err, vence = await agregar_usuario_real(context, uid, dias)
-            label = "1 MES" if dias == 30 else f"{dias} DÍAS"
-            if link:
-                await query.edit_message_text(f"✅ AGREGADO POR {label}\nID: {uid}\nVence: {formato_fecha(vence)}\nLink: {link}")
-            else:
-                await query.edit_message_text(f"✅ REGISTRADO POR {label}\nID: {uid}\nVence: {formato_fecha(vence)}\n⚠️ No se pudo crear link: {err}")
-        elif data.startswith("custom_"):
-            uid = int(data.split("_")[1])
-            await query.edit_message_text(f"✏️ Para agregar con otros días escribe:\n\n/agregar {uid} DIAS\n\nTú pones los días que te pagó, ejemplo:\n/agregar {uid} 2\n/agregar {uid} 10")
-        elif data.startswith("rej_"):
-            uid = int(data.split("_")[1])
-            try:
-                await context.bot.send_message(chat_id=uid, text="Hola amor, no pudimos validar tu comprobante. Mándanos un comprobante más claro o escríbenos aquí para ayudarte 💖")
-            except:
-                pass
-            await query.edit_message_text(f"❌ RECHAZADO\nID: {uid}")
-    except Exception as e:
-        logger.error(f"Error boton: {e}")
-        await query.edit_message_text(f"Error: {e}")
+async def botones(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    data = q.data
+    if data.startswith("add_30_"):
+        uid = data.replace("add_30_", "")
+        await agregar_usuario(context, uid, 30, q)
+    elif data.startswith("add_custom_"):
+        uid = data.replace("add_custom_", "")
+        context.bot_data["pendiente_uid"] = uid
+        esperando_dias.add(ADMIN_ID)
+        await q.message.reply_text(f"¿Cuántos días le agregas a {uid}?\nEscribe solo el número. Ejemplo: 1, 2, 3, 7, 10, 15, 30")
+    elif data.startswith("chat_"):
+        uid = data.replace("chat_", "")
+        context.bot_data["pendiente_uid"] = uid
+        await q.message.reply_text(f"Para contestarle a {uid} usa:\n/chat {uid} tu mensaje")
 
 def main():
-    # Flask en segundo plano para que UptimeRobot lo mantenga despierto
-    t = threading.Thread(target=run_flask, daemon=True)
-    t.start()
+    cargar()
+    # Flask en hilo aparte, solo para que Render vea el puerto abierto
+    port = int(os.environ.get("PORT", 10000))
+    threading.Thread(target=lambda: app_flask.run(host="0.0.0.0", port=port, use_reloader=False), daemon=True).start()
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("pagar", pagar_cmd))
-    app.add_handler(CommandHandler("ayuda", ayuda_cmd))
     app.add_handler(CommandHandler("id", id_cmd))
-    app.add_handler(CommandHandler("agregar", agregar_cmd))
-    app.add_handler(CommandHandler("quitar", quitar_cmd))
-    app.add_handler(CommandHandler("ver", ver_cmd))
+    app.add_handler(CommandHandler("ver", ver))
     app.add_handler(CommandHandler("historial", historial_cmd))
+    app.add_handler(CommandHandler("quitar", quitar))
+    app.add_handler(CommandHandler("agregar", agregar_cmd))
     app.add_handler(CommandHandler("chat", chat_cmd))
-    app.add_handler(CallbackQueryHandler(manejar_boton))
-    app.add_handler(MessageHandler(filters.PHOTO, manejar_foto))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, manejar_texto))
-    logger.info("Bot VIP Directo iniciado en modo polling")
+    app.add_handler(CallbackQueryHandler(botones))
+    app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, recibir_mensaje))
+    print("Bot VIP Directo corriendo con polling...")
     app.run_polling(drop_pending_updates=False)
 
 if __name__ == "__main__":
