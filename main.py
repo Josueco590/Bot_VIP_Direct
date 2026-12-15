@@ -5,7 +5,7 @@ import unicodedata
 from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, BusinessMessageHandler
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = 8737553272
@@ -62,7 +62,37 @@ def contiene(texto, palabras):
             return True
     return False
 
-MENU_VIP = """💕 ¡Holaaa, amor! 💕
+MENU_VIP = """🤖 HOLA, SOY EL BOT DE MICH IVY 🤖
+
+Yo NO soy Mich, soy su BOT para que COMPRES rápido.
+
+Aquí NO se platica, aquí se COMPRA. 💋
+
+¿QUÉ QUIERES COMPRAR HOY?
+
+1. 💎 GRUPO VIP - $200 MXN / $15 USD
+Escribe: PAGAR
+
+2. 🎀 TANGAS USADAS - $900 MXN / $130 USD
+Escribe: TANGAS
+
+3. 🔄 YA FUISTE VIP Y QUIERES VOLVER
+Escribe: RENOVAR
+
+4. 💬 ¿OTRA DUDA? ¿QUIERES HABLAR CON MICH?
+Escribe: AYUDA + tu pregunta
+Ejemplo: AYUDA puedo comprar contenido individual?
+
+---
+⚠️ NO HAGO ENCUENTROS
+⚠️ NO HAGO VIDEOLLAMADAS
+Solo contenido digital.
+
+👇 Escribe PAGAR para empezar a comprar 👇
+
+━━━━━━━━━━━━━━
+
+💕 ¡Holaaa, amor! 💕
 
 Bienvenido a mi espacio más exclusivo. 😈💋
 
@@ -135,7 +165,7 @@ Elige el método de pago que más te convenga, amor. 💋
 
 💰 Precio Grupo VIP: $200 MXN
 
-📍 2. PAGO EN EFECTIVO — 【entity-OXXO¦canonical_name=OXXO】
+📍 2. PAGO EN EFECTIVO — OXXO
 
 💳 Número de tarjeta:
 <code>4915669550533218</code>
@@ -146,9 +176,9 @@ Elige el método de pago que más te convenga, amor. 💋
 
 🇺🇸 MÉTODOS DE PAGO — USA
 
-💸 1. 【entity-REMITLY¦canonical_name=Remitly】
+💸 1. REMITLY
 
-💕 Escribe la palabra 【entity-REMITLY¦canonical_name=Remitly】 y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
+💕 Escribe la palabra REMITLY y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
 
 💰 Grupo VIP: $15 USD
 🎀 Tangas usadas: $130 USD
@@ -196,7 +226,7 @@ Mis tanguitas, claro que son usadas por mí. Duermo con ellas para que se mojen 
 📦 ¡Envío incluido!
 
 💰 México: $900 MXN
-💰 USA: $130 USD / PayPal $140 USD
+💰 USA: $130 USD / 【entity-PayPal¦canonical_name=PAYPAL】 $140 USD
 
 👉 Escribe PAGAR para recibir los métodos de pago."""
 
@@ -243,7 +273,7 @@ MENU_REMITLY_CLIENTE = """💕 ¡Perfecto, amor! 💖
 
 Mich Ivy ya recibió tu solicitud. 🎀
 
-💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de 【entity-Remitly¦canonical_name=Remitly】.
+💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de Remitly.
 
 ✨ ¡Gracias por tu paciencia! 💋"""
 
@@ -679,6 +709,17 @@ async def recibir_mensaje(update, context):
     except Exception:
         pass
 
+async def recibir_business(update, context):
+    try:
+        msg = update.business_message
+        if not msg:
+            return
+        # En modo secretaria el mensaje llega como business_message, lo pasamos a message para que lo procese el mismo codigo
+        update.message = msg
+        await recibir_mensaje(update, context)
+    except Exception as e:
+        print("Error business:", e)
+
 async def botones(update, context):
     try:
         q = update.callback_query
@@ -718,9 +759,10 @@ def main():
     app.add_handler(CommandHandler("chat", chat_cmd))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, recibir_mensaje))
+    app.add_handler(BusinessMessageHandler(recibir_business))
     if app.job_queue:
         app.job_queue.run_repeating(revisar_vencidos, interval=3600, first=10)
-    print("Bot VIP Directo corriendo...")
+    print("Bot VIP Directo + Secretaria corriendo...")
     app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
