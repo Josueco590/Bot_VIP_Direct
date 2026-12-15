@@ -70,13 +70,12 @@ TEXTO_REMITLY_INFO = "💕 ¡Perfecto, amor! 💖\n\nMich Ivy ya recibió tu sol
 
 TEXTO_TANGAS_INFO = "🎀 ¡CLARO QUE SÍ, AMOR! 😈💕\n\nMis tanguitas, claro que son usadas por mí. Duermo con ellas para que se mojen y conserven ese aroma tan rico y especial que sé que te encantará. 💦💋\n\n✨ ¿CÓMO REALIZAR TU COMPRA?\n\n💳 1. Realiza tu pago.\n\n📸 2. Una vez realizado, escribe “YA PAGUÉ” y envíame tu comprobante.\n\n👙 3. Mich Ivy te atenderá personalmente, te mostrará las tanguitas disponibles para que puedas elegir tu favorita.\n\n📦 4. Te solicitará tus datos de envío para hacerte llegar tu paquete hasta tu domicilio o para recogerlo en una paquetería cercana.\n\n💕 ¡Elige tu favorita y recibe un paquetito muy especial de Mich Ivy! 😘🎀\n\n📦 ¡Envío incluido!"
 
-TEXTO_MENU = TEXTO_INFO_GENERAL
-
+# SIN MENU DE ABAJO - todo es por texto, no hay botones para el cliente
 def menu_principal():
-    return InlineKeyboardMarkup([[InlineKeyboardButton("👑 VIP", callback_data="vip")], [InlineKeyboardButton("👙 TANGAS", callback_data="tangas")], [InlineKeyboardButton("🔄 RENOVAR", callback_data="renovar")], [InlineKeyboardButton("🆘 AYUDA", callback_data="ayuda")]])
+    return None
 
 def menu_pagos(tipo):
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🏦 Transferencia / CLABE", callback_data=f"pago_clabe_{tipo}")], [InlineKeyboardButton("🏪 " + TIENDA_NOMBRE, callback_data=f"pago_oxxo_{tipo}")], [InlineKeyboardButton("💙 " + PP_NOMBRE, callback_data=f"pago_paypal_{tipo}")], [InlineKeyboardButton("💸 " + REM_NOMBRE, callback_data=f"pago_remitly_{tipo}")], [InlineKeyboardButton("⬅️ Volver", callback_data="menu")]])
+    return None
 
 async def enviar_seguro(bot, chat_id, texto, markup=None, **kwargs):
     bc_id = usuarios.get(chat_id, {}).get("bc_id")
@@ -113,6 +112,7 @@ async def actualizar_historial(context, user_id, nombre, texto_nuevo):
     except Exception as e:
         print(f"Error historial: {e}")
 
+# SOLO 3 AVISOS PARA ADMIN: comprobante, ayuda, remitly. Nada mas.
 async def avisar_admin(context, user_id, nombre, motivo, texto_cliente):
     try:
         username = usuarios.get(user_id, {}).get("username")
@@ -133,7 +133,7 @@ async def start(update, context):
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu", "historial": ""})
     usuarios[user.id]["nombre"] = user.first_name
     usuarios[user.id]["username"] = getattr(user, "username", None)
-    await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, menu_principal())
+    await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, None)
 
 async def botones(update, context):
     q = update.callback_query
@@ -144,87 +144,7 @@ async def botones(update, context):
     user = q.from_user
     uid = user.id
     data = q.data or ""
-    usuarios.setdefault(uid, {"nombre": user.first_name, "estado": "menu", "historial": ""})
-    usuarios[uid]["username"] = getattr(user, "username", None)
-    bc_id = getattr(q, "business_connection_id", None) or usuarios.get(uid, {}).get("bc_id")
-    if bc_id:
-        usuarios[uid]["bc_id"] = bc_id
-    async def editar(texto, markup=None, **kw):
-        if bc_id:
-            try:
-                await context.bot.edit_message_text(chat_id=uid, message_id=q.message.message_id, text=texto, parse_mode=ParseMode.MARKDOWN, reply_markup=markup, business_connection_id=bc_id, **kw)
-                return
-            except Exception:
-                try:
-                    await context.bot.edit_message_text(chat_id=uid, message_id=q.message.message_id, text=texto, reply_markup=markup, business_connection_id=bc_id, **kw)
-                    return
-                except Exception as e:
-                    print(f"Error editar business: {e}")
-                    return
-        try:
-            await q.edit_message_text(texto, parse_mode=ParseMode.MARKDOWN, reply_markup=markup, **kw)
-        except Exception:
-            try:
-                await q.edit_message_text(texto, reply_markup=markup, **kw)
-            except Exception as e:
-                print(f"Error editar: {e}")
-    if data == "menu":
-        usuarios[uid]["estado"] = "menu"
-        await editar(TEXTO_MENU_REINTEGRACION, menu_principal())
-        return
-    if data == "vip":
-        usuarios[uid]["estado"] = "vip"
-        usuarios[uid]["ultimo_tema"] = "vip"
-        await editar(TEXTO_INFO_GENERAL, InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pagar VIP", callback_data="pagos_vip")], [InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        return
-    if data == "pagos_vip":
-        await editar(TEXTO_PAGOS_COMPLETO, InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]), disable_web_page_preview=True)
-        return
-    if data == "tangas":
-        usuarios[uid]["estado"] = "tanga"
-        usuarios[uid]["ultimo_tema"] = "tanga"
-        await editar(TEXTO_TANGAS_INFO, InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pagar Tanga", callback_data="pagos_tanga")], [InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        return
-    if data == "pagos_tanga":
-        await editar(TEXTO_PAGOS_COMPLETO, InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]), disable_web_page_preview=True)
-        return
-    if data == "renovar":
-        usuarios[uid]["estado"] = "renovar"
-        usuarios[uid]["ultimo_tema"] = "vip"
-        await editar(TEXTO_INFO_GENERAL, menu_pagos("vip"))
-        return
-    if data == "ayuda":
-        usuarios[uid]["estado"] = "ayuda"
-        await editar(TEXTO_MENU_REINTEGRACION, InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        return
-    if data.startswith("pago_clabe_"):
-        tipo = data.replace("pago_clabe_", "")
-        usuarios[uid]["estado"] = f"espera_comprobante_{tipo}"
-        usuarios[uid]["ultimo_tema"] = tipo
-        precio = "$200 MXN / $15 USD" if tipo == "vip" else "$900 MXN / $130 USD"
-        await editar(f"🏦 *Transferencia - {'VIP' if tipo=='vip' else 'Tanga'}* 🏦\n\n💰 Precio: {precio}\n\n👤 Beneficiario: Michelle Heras\n🏦 Banco: {BANCO_NOMBRE}\nCLABE:\n`{CLABE}`\n\n1. Haz la transferencia\n2. Mándame captura aquí mismo\n3. Escribe *Ya pagué*", InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        return
-    if data.startswith("pago_oxxo_"):
-        tipo = data.replace("pago_oxxo_", "")
-        usuarios[uid]["estado"] = f"espera_comprobante_{tipo}"
-        usuarios[uid]["ultimo_tema"] = tipo
-        precio = "$200 MXN" if tipo == "vip" else "$900 MXN"
-        await editar(f"🏪 *{TIENDA_NOMBRE} - {'VIP' if tipo=='vip' else 'Tanga'}* 🏪\n\n💰 Precio: {precio}\n\nTarjeta:\n`{TARJETA}`\n\n1. Deposita en {TIENDA_NOMBRE}\n2. Mándame foto del ticket aquí\n3. Escribe *Ya pagué*", InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        return
-    if data.startswith("pago_paypal_"):
-        tipo = data.replace("pago_paypal_", "")
-        usuarios[uid]["estado"] = f"espera_comprobante_{tipo}"
-        usuarios[uid]["ultimo_tema"] = tipo
-        precio = "$17 USD" if tipo == "vip" else "$140 USD"
-        await editar(f"💙 *{PP_NOMBRE} - {'VIP' if tipo=='vip' else 'Tanga'}* 💙\n\n💰 Precio: {precio}\n\nLink:\n{PP_LINK}\n\n1. Paga en el link\n2. Mándame captura aquí\n3. Escribe *Ya pagué*", InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]), disable_web_page_preview=True)
-        return
-    if data.startswith("pago_remitly_"):
-        tipo = data.replace("pago_remitly_", "")
-        usuarios[uid]["estado"] = f"espera_comprobante_{tipo}"
-        usuarios[uid]["ultimo_tema"] = tipo
-        await editar(TEXTO_REMITLY_INFO, InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
-        await avisar_admin(context, uid, user.first_name, "💸 " + REM_NOMBRE, f"Quiere el método de pago de {REM_NOMBRE} - {tipo} - Entra al chat a enviarle los datos")
-        return
+    # Solo botones de ADMIN: ver historial y agregar. El cliente ya no tiene botones.
     if data.startswith("hist_"):
         try:
             target = int(data.replace("hist_", ""))
@@ -239,12 +159,13 @@ async def botones(update, context):
         try:
             target = int(parts[2])
             if parts[1] == "1mes":
-                await agregar_vip(context, target, 30, q, bc_id)
+                await agregar_vip(context, target, 30, q, None)
             else:
-                await editar(f"Escribe: /agregar {target} DIAS\nEjemplo: /agregar {target} 7")
+                await enviar_seguro(context.bot, ADMIN_ID, f"Escribe: /agregar {target} DIAS\nEjemplo: /agregar {target} 7")
         except Exception as e:
             print(e)
         return
+    return
 
 async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
     fin = datetime.now() + timedelta(days=dias)
@@ -256,13 +177,9 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         print(f"Error link: {e}")
         texto_link = "No se pudo crear el link, agrégalo manual desde el canal."
     await enviar_seguro(context.bot, target_id, f"🎉 *¡Listo, amor! Ya eres VIP* 🎉\n\nTe agregué por {dias} días 💜\n\nEntra aquí:\n{texto_link}\n\nSi se te vence, dale a RENOVAR.", None, disable_web_page_preview=True)
-    await enviar_seguro(context.bot, ADMIN_ID, f"✅ VIP agregado: ID {target_id} por {dias} días. Vence: {fin.strftime('%d/%m/%Y %H:%M')}")
     if query:
         try:
-            if bc_id:
-                await context.bot.edit_message_text(chat_id=query.from_user.id, message_id=query.message.message_id, text=f"✅ Agregado {target_id} por {dias} días.\nLink enviado al cliente.", business_connection_id=bc_id)
-            else:
-                await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\nLink enviado al cliente.")
+            await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\nLink enviado al cliente.")
         except Exception:
             pass
     try:
@@ -276,8 +193,7 @@ async def expirar_vip(context):
     try:
         await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
         await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
-        await enviar_seguro(context.bot, target_id, "💜 Holi amor, tu VIP ya se venció. Si quieres seguir, dale a RENOVAR 🔄")
-        await enviar_seguro(context.bot, ADMIN_ID, f"⏰ VIP vencido y expulsado: ID {target_id}")
+        await enviar_seguro(context.bot, target_id, "💜 Holi amor, tu VIP ya se venció. Si quieres seguir, escribe RENOVAR 🔄")
         vip_activos.pop(target_id, None)
     except Exception as e:
         print(f"Error expirar: {e}")
@@ -311,15 +227,16 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         await actualizar_historial(context, uid, nombre, texto)
     if es_sticker:
         usuarios[uid]["ultimo_tema"] = "vip"
-        await responder_func(TEXTO_INFO_GENERAL, menu_principal())
+        # Sticker = info general, SIN avisar
+        await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 1. AYUDA GANA SIEMPRE - aunque diga pagar o comprar
+    # 1. AYUDA GANA SIEMPRE - aunque diga pagar o comprar -> SI AVISA
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
         await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}")
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
-    # 2. YA PAGUE / COMPROBANTE - distingue VIP o TANGAS por ultimo tema
+    # 2. YA PAGUE / COMPROBANTE - distingue VIP o TANGAS -> SI AVISA
     if contiene(texto_norm, ["ya pague", "ya pagu", "ya page", "ya pag", "comprobante", "comprovante", "capture", "captura", "ticket", "transferi", "transferencia", "deposite", "pago hecho", "ya deposite"]) or msg_photo:
         ultimo = usuarios[uid].get("ultimo_tema", "vip")
         estado = usuarios[uid].get("estado", "")
@@ -328,38 +245,38 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         else:
             tipo = "vip"
         await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}")
-        await responder_func("✅ ¡Gracias amor! Ya lo estoy checando yo, en cuanto lo vea te agrego 💜", menu_principal())
+        await responder_func("✅ ¡Gracias amor! Ya lo estoy checando yo, en cuanto lo vea te agrego 💜", None)
         return
-    # 3. REMITLY
+    # 3. REMITLY -> SI AVISA
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
         await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos")
         await responder_func(TEXTO_REMITLY_INFO, None)
         return
-    # 4. ENCUENTROS / VIDEOLLAMADAS / ESCORT
+    # 4. ENCUENTROS / VIDEOLLAMADAS / ESCORT -> NO AVISA
     if contiene(texto_norm, ["encuentro", "vernos", "ver nos", "salir", "cita", "hotel", "motel", "en persona", "videollamada", "video llamada", "videollamadas", "escort", "scort", "servicio", "sexo en vivo", "llamada"]):
         await responder_func(TEXTO_ENCUENTROS, None)
         return
-    # 5. TANGAS
+    # 5. TANGAS -> NO AVISA
     if contiene(texto_norm, ["tanga", "tangas", "panty", "panties", "pantis", "calzon", "ropa interior", "usada", "usadas"]):
         usuarios[uid]["ultimo_tema"] = "tanga"
         usuarios[uid]["estado"] = "tanga"
-        await responder_func(TEXTO_TANGAS_INFO, InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pagar Tanga", callback_data="pagos_tanga")], [InlineKeyboardButton("⬅️ Volver", callback_data="menu")]]))
+        await responder_func(TEXTO_TANGAS_INFO, None)
         return
-    # 6. PAGAR - con faltas de ortografia y sin tilde: pagar, pagr, pago, pagoo, como pago, quiero pagar, etc
+    # 6. PAGAR -> NO AVISA, lo hace solo
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
         await responder_func(TEXTO_PAGOS_COMPLETO, None, disable_web_page_preview=True)
         return
-    # 7. INFO GENERAL - grupo vip, contenido vip, informacion, info, etc
+    # 7. INFO GENERAL -> NO AVISA
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
         usuarios[uid]["ultimo_tema"] = "vip"
-        await responder_func(TEXTO_INFO_GENERAL, menu_principal())
+        await responder_func(TEXTO_INFO_GENERAL, None)
         return
     if contiene(texto_norm, ["renovar", "renovacion", "renovo"]):
         usuarios[uid]["ultimo_tema"] = "vip"
-        await responder_func(TEXTO_INFO_GENERAL, menu_principal())
+        await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 8. TODO LO DEMAS NO CONTEMPLADO -> menu de reintegracion, sin avisar (solo ayuda y comprobante y remitly avisan)
+    # 8. TODO LO DEMAS NO CONTEMPLADO -> menu de reintegracion, SIN AVISAR (solo ayuda avisa, y eso ya se checo arriba)
     await responder_func(TEXTO_MENU_REINTEGRACION, None)
     return
 
@@ -378,10 +295,10 @@ async def recibir_mensaje(update, context):
         texto = "sticker"
     async def responder(texto_resp, markup=None, **kw):
         try:
-            await msg.reply_text(texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=markup, **kw)
+            await msg.reply_text(texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=None, **kw)
         except Exception:
             try:
-                await msg.reply_text(texto_resp, reply_markup=markup, **kw)
+                await msg.reply_text(texto_resp, reply_markup=None, **kw)
             except Exception as e:
                 print(e)
     await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(msg, "photo", None)), responder, es_sticker=es_sticker)
@@ -406,10 +323,10 @@ async def recibir_business(update, context):
         texto = "sticker"
     async def responder(texto_resp, markup=None, **kw):
         try:
-            await context.bot.send_message(chat_id=user.id, text=texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=markup, business_connection_id=bc_id, **kw)
+            await context.bot.send_message(chat_id=user.id, text=texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=None, business_connection_id=bc_id, **kw)
         except Exception:
             try:
-                await context.bot.send_message(chat_id=user.id, text=texto_resp, reply_markup=markup, business_connection_id=bc_id, **kw)
+                await context.bot.send_message(chat_id=user.id, text=texto_resp, reply_markup=None, business_connection_id=bc_id, **kw)
             except Exception as e:
                 print(f"Error responder business: {e}")
     await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(bm, "photo", None)), responder, es_sticker=es_sticker)
