@@ -1,8 +1,9 @@
 import os
 import json
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
-from flask import Flask, request
+from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 
@@ -13,13 +14,16 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "8737553272"))
 GROUP_VIP_ID = int(os.environ.get("GROUP_VIP_ID", "-1002176820843"))
 PORT = int(os.environ.get("PORT", "10000"))
-WEBHOOK_URL = os.environ.get("RENDER_EXTERNAL_URL", "")
-if WEBHOOK_URL and not WEBHOOK_URL.startswith("http"):
-    WEBHOOK_URL = "https://" + WEBHOOK_URL
 
 DB_FILE = "subs.json"
 app_flask = Flask(__name__)
-application = None
+
+@app_flask.route("/", methods=["GET"])
+def home():
+    return "Bot VIP Directo OK", 200
+
+def run_flask():
+    app_flask.run(host="0.0.0.0", port=PORT)
 
 def cargar():
     try:
@@ -265,48 +269,25 @@ async def manejar_boton(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.error(f"Error boton: {e}")
         await query.edit_message_text(f"Error: {e}")
 
-@app_flask.route("/", methods=["GET"])
-def home():
-    return "Bot VIP Directo OK", 200
-
-@app_flask.route("/webhook", methods=["POST"])
-async def webhook():
-    if application is None:
-        return "No app", 500
-    data = request.get_json(force=True)
-    update = Update.de_json(data, application.bot)
-    await application.process_update(update)
-    return "OK", 200
-
-def crear_app():
-    global application
-    application = Application.builder().token(BOT_TOKEN).build()
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("pagar", pagar_cmd))
-    application.add_handler(CommandHandler("ayuda", ayuda_cmd))
-    application.add_handler(CommandHandler("id", id_cmd))
-    application.add_handler(CommandHandler("agregar", agregar_cmd))
-    application.add_handler(CommandHandler("quitar", quitar_cmd))
-    application.add_handler(CommandHandler("ver", ver_cmd))
-    application.add_handler(CommandHandler("historial", historial_cmd))
-    application.add_handler(CommandHandler("chat", chat_cmd))
-    application.add_handler(CallbackQueryHandler(manejar_boton))
-    application.add_handler(MessageHandler(filters.PHOTO, manejar_foto))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, manejar_texto))
-    return application
+def main():
+    # Flask en segundo plano para que UptimeRobot lo mantenga despierto
+    t = threading.Thread(target=run_flask, daemon=True)
+    t.start()
+    app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("pagar", pagar_cmd))
+    app.add_handler(CommandHandler("ayuda", ayuda_cmd))
+    app.add_handler(CommandHandler("id", id_cmd))
+    app.add_handler(CommandHandler("agregar", agregar_cmd))
+    app.add_handler(CommandHandler("quitar", quitar_cmd))
+    app.add_handler(CommandHandler("ver", ver_cmd))
+    app.add_handler(CommandHandler("historial", historial_cmd))
+    app.add_handler(CommandHandler("chat", chat_cmd))
+    app.add_handler(CallbackQueryHandler(manejar_boton))
+    app.add_handler(MessageHandler(filters.PHOTO, manejar_foto))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, manejar_texto))
+    logger.info("Bot VIP Directo iniciado en modo polling")
+    app.run_polling(drop_pending_updates=False)
 
 if __name__ == "__main__":
-    import asyncio
-    async def main():
-        crear_app()
-        await application.initialize()
-        if WEBHOOK_URL:
-            url = WEBHOOK_URL.rstrip("/") + "/webhook"
-            await application.bot.set_webhook(url)
-            logger.info(f"Webhook: {url}")
-        else:
-            await application.bot.delete_webhook(drop_pending_updates=False)
-            await application.start()
-            await application.updater.start_polling()
-    asyncio.run(main())
-    app_flask.run(host="0.0.0.0", port=PORT)
+    main()
