@@ -18,7 +18,6 @@ except Exception:
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "8737553272"))
 GROUP_VIP_ID = int(os.environ.get("GROUP_VIP_ID", "-1002176820843"))
-HISTORIAL_CHAT_ID = int(os.environ.get("HISTORIAL_CHAT_ID", "8737553272"))
 
 app_web = Flask(__name__)
 
@@ -58,7 +57,8 @@ def contiene(texto_norm, palabras):
 
 TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\nBienvenido a mi espacio más exclusivo. 😈💋\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n🎀 VENTA DE TANGAS USADAS 🎀\n\n🇲🇽 México: $900 MXN\n🇺🇸 USA: $130 USD\n\n📦 ¡Envío incluido!\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
 
-TEXTO_PAGOS_COMPLETO = "💖 ¡MÉTODOS DE PAGO! 💖\n\nElige el método de pago que más te convenga, amor. 💋\n\n━━━━━━━━━━━━━━\n\n🇲🇽 MÉTODOS DE PAGO — MÉXICO\n\n💳 1. TRANSFERENCIA BANCARIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n🔢 CLABE: `" + CLABE + "`\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu nombre de usuario de Telegram.\n\n💰 Precio Grupo VIP: $200 MXN\n\n📍 2. PAGO EN EFECTIVO — " + TIENDA_NOMBRE + "\n\n💳 Número de tarjeta:\n`" + TARJETA + "`\n\n💰 Precio Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n🇺🇸 MÉTODOS DE PAGO — USA\n\n💸 1. " + REM_NOMBRE + "\n\n💕 Escribe la palabra " + REM_NOMBRE + " y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas usadas: $130 USD\n\n💳 2. " + PP_NOMBRE + " + COMISIÓN\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n🎀 Tangas usadas: $140 USD\n\n✨ Precios finales con comisión incluida.\n📦 En el caso de las tangas, también incluye el envío.\n\n━━━━━━━━━━━━━━\n\n💌 ¡IMPORTANTE, AMOR!\n\nUna vez realizado tu pago:\n\n1. 💖 Escribe “YA PAGUÉ”.\n2. 📸 Envía una fotografía de tu comprobante de pago aquí mismo.\n3. 🎀 Espera la confirmación para continuar con tu acceso.\n\n💕 ¡Muchas gracias por tu compra y por apoyar mi contenido!\n\n💋 Mich Ivy"
+# Numeros en HTML <code> = azul para copiar. Asi si se ve azul en modo negocio.
+TEXTO_PAGOS_COMPLETO = "💖 ¡MÉTODOS DE PAGO! 💖\n\nElige el método de pago que más te convenga, amor. 💋\n\n━━━━━━━━━━━━━━\n\n🇲🇽 MÉTODOS DE PAGO — MÉXICO\n\n💳 1. TRANSFERENCIA BANCARIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n🔢 CLABE:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + CLABE + "</code>\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu nombre de usuario de Telegram.\n\n💰 Precio Grupo VIP: $200 MXN\n\n📍 2. PAGO EN EFECTIVO — " + TIENDA_NOMBRE + "\n\n💳 Número de tarjeta:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + TARJETA + "</code>\n\n💰 Precio Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n🇺🇸 MÉTODOS DE PAGO — USA\n\n💸 1. " + REM_NOMBRE + "\n\n💕 Escribe la palabra " + REM_NOMBRE + " y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas usadas: $130 USD\n\n💳 2. " + PP_NOMBRE + " + COMISIÓN\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n🎀 Tangas usadas: $140 USD\n\n✨ Precios finales con comisión incluida.\n📦 En el caso de las tangas, también incluye el envío.\n\n━━━━━━━━━━━━━━\n\n💌 ¡IMPORTANTE, AMOR!\n\nUna vez realizado tu pago:\n\n1. 💖 Escribe “YA PAGUÉ”.\n2. 📸 Envía una fotografía de tu comprobante de pago aquí mismo.\n3. 🎀 Espera la confirmación para continuar con tu acceso.\n\n💕 ¡Muchas gracias por tu compra y por apoyar mi contenido!\n\n💋 Mich Ivy"
 
 TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago y obtener los datos para realizar tu compra.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
 
@@ -70,58 +70,40 @@ TEXTO_REMITLY_INFO = "💕 ¡Perfecto, amor! 💖\n\nMich Ivy ya recibió tu sol
 
 TEXTO_TANGAS_INFO = "🎀 ¡CLARO QUE SÍ, AMOR! 😈💕\n\nMis tanguitas, claro que son usadas por mí. Duermo con ellas para que se mojen y conserven ese aroma tan rico y especial que sé que te encantará. 💦💋\n\n✨ ¿CÓMO REALIZAR TU COMPRA?\n\n💳 1. Realiza tu pago.\n\n📸 2. Una vez realizado, escribe “YA PAGUÉ” y envíame tu comprobante.\n\n👙 3. Mich Ivy te atenderá personalmente, te mostrará las tanguitas disponibles para que puedas elegir tu favorita.\n\n📦 4. Te solicitará tus datos de envío para hacerte llegar tu paquete hasta tu domicilio o para recogerlo en una paquetería cercana.\n\n💕 ¡Elige tu favorita y recibe un paquetito muy especial de Mich Ivy! 😘🎀\n\n📦 ¡Envío incluido!"
 
-# SIN MENU DE ABAJO - todo es por texto, no hay botones para el cliente
+TEXTO_COMPROBANTE_RECIBIDO = "💕 ¡Comprobante recibido, amor! 💖\n\nTu pago ha sido recibido correctamente. 🎀\n\n✨ En breve, Mich Ivy te agregará personalmente al Grupo VIP para que puedas disfrutar de todo el contenido exclusivo. 😈💋\n\n¡Gracias por tu compra! 💕"
+
 def menu_principal():
     return None
 
 def menu_pagos(tipo):
     return None
 
-async def enviar_seguro(bot, chat_id, texto, markup=None, **kwargs):
+async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwargs):
     bc_id = usuarios.get(chat_id, {}).get("bc_id")
     extra = {}
     if bc_id:
         extra["business_connection_id"] = bc_id
     try:
-        await bot.send_message(chat_id=chat_id, text=texto, parse_mode=ParseMode.MARKDOWN, reply_markup=markup, **extra, **kwargs)
+        await bot.send_message(chat_id=chat_id, text=texto, parse_mode=parse_mode, reply_markup=markup, **extra, **kwargs)
     except Exception:
         try:
             await bot.send_message(chat_id=chat_id, text=texto, reply_markup=markup, **extra, **kwargs)
         except Exception as e:
             print(f"Error enviar: {e}")
 
-async def actualizar_historial(context, user_id, nombre, texto_nuevo):
+# SOLO 3 AVISOS: comprobante, ayuda, 【entity-remitly¦canonical_name=Remitly】. Sin botones. Sin Ver Historial. Sin Abrir Chat.
+async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, msg_para_reenviar=None, chat_origen=None):
     try:
-        datos = usuarios.get(user_id, {})
-        hist_id = datos.get("hist_id")
-        historial_previo = datos.get("historial", "")
-        nombre_limpio = str(nombre).replace("*", "").replace("_", "").replace("[", "").replace("]", "")
-        nuevo = (historial_previo + f"\n[{datetime.now().strftime('%d/%m %H:%M')}] {texto_nuevo}")[-3500:]
-        datos["historial"] = nuevo
-        usuarios[user_id] = datos
-        texto = f"Historial - {nombre_limpio} (ID: {user_id})\n\n{nuevo}"
-        if hist_id:
+        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}", None)
+        # Reenviar comprobante / foto / mensaje tal cual, para que al tocar el nombre de arriba te abra directo su chat
+        if msg_para_reenviar is not None and chat_origen is not None:
             try:
-                await context.bot.edit_message_text(chat_id=HISTORIAL_CHAT_ID, message_id=hist_id, text=texto)
-                return
+                await context.bot.forward_message(chat_id=ADMIN_ID, from_chat_id=chat_origen, message_id=msg_para_reenviar)
             except Exception:
-                pass
-        m = await context.bot.send_message(chat_id=HISTORIAL_CHAT_ID, text=texto)
-        datos["hist_id"] = m.message_id
-        usuarios[user_id] = datos
-    except Exception as e:
-        print(f"Error historial: {e}")
-
-# SOLO 3 AVISOS PARA ADMIN: comprobante, ayuda, remitly. Nada mas.
-async def avisar_admin(context, user_id, nombre, motivo, texto_cliente):
-    try:
-        username = usuarios.get(user_id, {}).get("username")
-        if username:
-            url_chat = f"https://t.me/{username}"
-        else:
-            url_chat = f"tg://user?id={user_id}"
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton("📩 VER HISTORIAL", callback_data=f"hist_{user_id}")], [InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)]])
-        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}", kb)
+                try:
+                    await context.bot.copy_message(chat_id=ADMIN_ID, from_chat_id=chat_origen, message_id=msg_para_reenviar)
+                except Exception as e:
+                    print(f"Error reenviar comprobante: {e}")
     except Exception as e:
         print(f"Error avisar admin: {e}")
 
@@ -130,7 +112,7 @@ async def start(update, context):
     if not msg:
         return
     user = msg.from_user
-    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu", "historial": ""})
+    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["nombre"] = user.first_name
     usuarios[user.id]["username"] = getattr(user, "username", None)
     await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, None)
@@ -142,18 +124,7 @@ async def botones(update, context):
     except Exception:
         pass
     user = q.from_user
-    uid = user.id
     data = q.data or ""
-    # Solo botones de ADMIN: ver historial y agregar. El cliente ya no tiene botones.
-    if data.startswith("hist_"):
-        try:
-            target = int(data.replace("hist_", ""))
-            h = usuarios.get(target, {}).get("historial", "Sin historial")
-            nombre = usuarios.get(target, {}).get("nombre", "Cliente")
-            await enviar_seguro(context.bot, ADMIN_ID, f"📩 Historial - {nombre} (ID: {target})\n\n{h}")
-        except Exception:
-            pass
-        return
     if data.startswith("agregar_"):
         parts = data.split("_")
         try:
@@ -176,7 +147,7 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
     except Exception as e:
         print(f"Error link: {e}")
         texto_link = "No se pudo crear el link, agrégalo manual desde el canal."
-    await enviar_seguro(context.bot, target_id, f"🎉 *¡Listo, amor! Ya eres VIP* 🎉\n\nTe agregué por {dias} días 💜\n\nEntra aquí:\n{texto_link}\n\nSi se te vence, dale a RENOVAR.", None, disable_web_page_preview=True)
+    await enviar_seguro(context.bot, target_id, f"🎉 ¡Listo, amor! Ya eres VIP 🎉\n\nTe agregué por {dias} días 💜\n\nEntra aquí:\n{texto_link}\n\nSi se te vence, escribe RENOVAR.", None, disable_web_page_preview=True)
     if query:
         try:
             await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\nLink enviado al cliente.")
@@ -219,24 +190,21 @@ async def cmd_aprobar(update, context):
     except Exception:
         await update.message.reply_text("Uso: /aprobar ID")
 
-async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False):
+async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False, msg_original=None, chat_origen=None):
     texto_norm = normalizar(texto)
-    usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "historial": "", "ultimo_tema": "vip"})
+    usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "ultimo_tema": "vip"})
     usuarios[uid]["nombre"] = nombre
-    if texto:
-        await actualizar_historial(context, uid, nombre, texto)
     if es_sticker:
         usuarios[uid]["ultimo_tema"] = "vip"
-        # Sticker = info general, SIN avisar
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 1. AYUDA GANA SIEMPRE - aunque diga pagar o comprar -> SI AVISA
+    # 1. AYUDA GANA SIEMPRE -> SI AVISA, sin botones, y te reenvia su mensaje para que toques y entres a su chat
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
-        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}")
+        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", msg_para_reenviar=msg_original, chat_origen=chat_origen)
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
-    # 2. YA PAGUE / COMPROBANTE - distingue VIP o TANGAS -> SI AVISA
+    # 2. YA PAGUE / COMPROBANTE -> SI AVISA + te reenvia la imagen + cliente recibe mensaje nuevo
     if contiene(texto_norm, ["ya pague", "ya pagu", "ya page", "ya pag", "comprobante", "comprovante", "capture", "captura", "ticket", "transferi", "transferencia", "deposite", "pago hecho", "ya deposite"]) or msg_photo:
         ultimo = usuarios[uid].get("ultimo_tema", "vip")
         estado = usuarios[uid].get("estado", "")
@@ -244,16 +212,16 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
             tipo = "tanga"
         else:
             tipo = "vip"
-        await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}")
-        await responder_func("✅ ¡Gracias amor! Ya lo estoy checando yo, en cuanto lo vea te agrego 💜", None)
+        await avisar_admin(context, uid, nombre, f"🧾 COMPROBANTE / YA PAGUÉ - {tipo.upper()}", f"usuario: {texto} - Tipo detectado: {tipo}", msg_para_reenviar=msg_original, chat_origen=chat_origen)
+        await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
         return
     # 3. REMITLY -> SI AVISA
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
-        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos")
+        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE, f"usuario: {texto} - Quiere el método de pago de {REM_NOMBRE}, entra al chat a enviarle los datos", msg_para_reenviar=msg_original, chat_origen=chat_origen)
         await responder_func(TEXTO_REMITLY_INFO, None)
         return
-    # 4. ENCUENTROS / VIDEOLLAMADAS / ESCORT -> NO AVISA
+    # 4. ENCUENTROS -> NO AVISA
     if contiene(texto_norm, ["encuentro", "vernos", "ver nos", "salir", "cita", "hotel", "motel", "en persona", "videollamada", "video llamada", "videollamadas", "escort", "scort", "servicio", "sexo en vivo", "llamada"]):
         await responder_func(TEXTO_ENCUENTROS, None)
         return
@@ -263,9 +231,12 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["estado"] = "tanga"
         await responder_func(TEXTO_TANGAS_INFO, None)
         return
-    # 6. PAGAR -> NO AVISA, lo hace solo
+    # 6. PAGAR -> NO AVISA, en HTML para que el azul si salga
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
-        await responder_func(TEXTO_PAGOS_COMPLETO, None, disable_web_page_preview=True)
+        await responder_func(TEXTO_PAGOS_COMPLETO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        # Numeros solos en azul para copiar super facil
+        await responder_func(f"🔵 CLABE para copiar:\n<code>{CLABE}</code>", None, parse_mode=ParseMode.HTML)
+        await responder_func(f"🔵 Tarjeta para copiar:\n<code>{TARJETA}</code>", None, parse_mode=ParseMode.HTML)
         return
     # 7. INFO GENERAL -> NO AVISA
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
@@ -276,7 +247,7 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # 8. TODO LO DEMAS NO CONTEMPLADO -> menu de reintegracion, SIN AVISAR (solo ayuda avisa, y eso ya se checo arriba)
+    # 8. TODO LO DEMAS -> menu reintegracion, SIN AVISAR
     await responder_func(TEXTO_MENU_REINTEGRACION, None)
     return
 
@@ -287,21 +258,22 @@ async def recibir_mensaje(update, context):
     user = msg.from_user
     if not user or user.id == ADMIN_ID:
         return
-    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu", "historial": ""})
+    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["username"] = getattr(user, "username", None)
     texto = (getattr(msg, "text", "") or getattr(msg, "caption", "") or "").strip()
     es_sticker = bool(getattr(msg, "sticker", None))
     if es_sticker:
         texto = "sticker"
     async def responder(texto_resp, markup=None, **kw):
+        pm = kw.pop("parse_mode", None)
         try:
-            await msg.reply_text(texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=None, **kw)
+            await msg.reply_text(texto_resp, parse_mode=pm, reply_markup=None, **kw)
         except Exception:
             try:
                 await msg.reply_text(texto_resp, reply_markup=None, **kw)
             except Exception as e:
                 print(e)
-    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(msg, "photo", None)), responder, es_sticker=es_sticker)
+    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(msg, "photo", None)), responder, es_sticker=es_sticker, msg_original=msg.message_id, chat_origen=msg.chat_id)
 
 async def recibir_business(update, context):
     bm = getattr(update, "business_message", None)
@@ -313,7 +285,7 @@ async def recibir_business(update, context):
     bc_id = getattr(bm, "business_connection_id", None)
     if not bc_id:
         return
-    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu", "historial": ""})
+    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["bc_id"] = bc_id
     usuarios[user.id]["nombre"] = user.first_name
     usuarios[user.id]["username"] = getattr(user, "username", None)
@@ -322,14 +294,15 @@ async def recibir_business(update, context):
     if es_sticker:
         texto = "sticker"
     async def responder(texto_resp, markup=None, **kw):
+        pm = kw.pop("parse_mode", None)
         try:
-            await context.bot.send_message(chat_id=user.id, text=texto_resp, parse_mode=ParseMode.MARKDOWN, reply_markup=None, business_connection_id=bc_id, **kw)
+            await context.bot.send_message(chat_id=user.id, text=texto_resp, parse_mode=pm, reply_markup=None, business_connection_id=bc_id, **kw)
         except Exception:
             try:
                 await context.bot.send_message(chat_id=user.id, text=texto_resp, reply_markup=None, business_connection_id=bc_id, **kw)
             except Exception as e:
                 print(f"Error responder business: {e}")
-    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(bm, "photo", None)), responder, es_sticker=es_sticker)
+    await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(getattr(bm, "photo", None)), responder, es_sticker=es_sticker, msg_original=getattr(bm, "message_id", None), chat_origen=getattr(getattr(bm, "chat", None), "id", user.id))
 
 async def recibir_conexion(update, context):
     return
