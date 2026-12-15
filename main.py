@@ -5,7 +5,7 @@ import unicodedata
 from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, BusinessMessageHandler
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, TypeHandler
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = 8737553272
@@ -165,7 +165,7 @@ Elige el método de pago que más te convenga, amor. 💋
 
 💰 Precio Grupo VIP: $200 MXN
 
-📍 2. PAGO EN EFECTIVO — OXXO
+📍 2. PAGO EN EFECTIVO — 【entity-OXXO¦canonical_name=OXXO】
 
 💳 Número de tarjeta:
 <code>4915669550533218</code>
@@ -176,9 +176,9 @@ Elige el método de pago que más te convenga, amor. 💋
 
 🇺🇸 MÉTODOS DE PAGO — USA
 
-💸 1. REMITLY
+💸 1. 【entity-REMITLY¦canonical_name=Remitly】
 
-💕 Escribe la palabra REMITLY y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
+💕 Escribe la palabra 【entity-REMITLY¦canonical_name=Remitly】 y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
 
 💰 Grupo VIP: $15 USD
 🎀 Tangas usadas: $130 USD
@@ -273,7 +273,7 @@ MENU_REMITLY_CLIENTE = """💕 ¡Perfecto, amor! 💖
 
 Mich Ivy ya recibió tu solicitud. 🎀
 
-💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de Remitly.
+💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de 【entity-Remitly¦canonical_name=Remitly】.
 
 ✨ ¡Gracias por tu paciencia! 💋"""
 
@@ -711,10 +711,11 @@ async def recibir_mensaje(update, context):
 
 async def recibir_business(update, context):
     try:
-        msg = update.business_message
+        # En 20.7 no existe BusinessMessageHandler, por eso agarramos TODOS los updates y filtramos el de negocio
+        msg = getattr(update, "business_message", None)
         if not msg:
             return
-        # En modo secretaria el mensaje llega como business_message, lo pasamos a message para que lo procese el mismo codigo
+        # Lo pasamos a message para que lo procese el mismo codigo de siempre
         update.message = msg
         await recibir_mensaje(update, context)
     except Exception as e:
@@ -759,7 +760,8 @@ def main():
     app.add_handler(CommandHandler("chat", chat_cmd))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, recibir_mensaje))
-    app.add_handler(BusinessMessageHandler(recibir_business))
+    # En 20.7 esto es lo que reemplaza a BusinessMessageHandler
+    app.add_handler(TypeHandler(Update, recibir_business))
     if app.job_queue:
         app.job_queue.run_repeating(revisar_vencidos, interval=3600, first=10)
     print("Bot VIP Directo + Secretaria corriendo...")
