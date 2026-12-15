@@ -10,13 +10,10 @@ from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQu
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = 8737553272
 GROUP_VIP_ID = -1002176820843
-CLABE = "014470140190434923"
-BENEFICIARIO = "Michelle Heras"
-BANCO = "Santander"
-TARJETA = "4915669550533218"
 
 usuarios = {}
 historial = []
+historial_chat = {}
 esperando_dias = set()
 app_flask = Flask(__name__)
 
@@ -27,17 +24,18 @@ def index():
 def guardar():
     try:
         with open("datos.json", "w") as f:
-            json.dump({"usuarios": usuarios, "historial": historial}, f)
+            json.dump({"usuarios": usuarios, "historial": historial, "historial_chat": historial_chat}, f)
     except:
         pass
 
 def cargar():
-    global usuarios, historial
+    global usuarios, historial, historial_chat
     try:
         with open("datos.json") as f:
             d = json.load(f)
             usuarios = d.get("usuarios", {})
             historial = d.get("historial", [])
+            historial_chat = d.get("historial_chat", {})
     except:
         pass
 
@@ -91,7 +89,18 @@ Bienvenido a mi espacio más exclusivo. 😈💋
 
 👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖
 
+━━━━━━━━━━━━━━
+
+🔄 ¿QUIERES VOLVER A MI GRUPO VIP? 💕
+
+¿Ya fuiste parte de mi VIP y quieres regresar para disfrutar nuevamente de todo mi contenido exclusivo? 😈💋
+
+👉 Escribe “RENOVAR” para recibir la información y volver a tener acceso. 🎀
+
+━━━━━━━━━━━━━━
+
 ⚠️ IMPORTANTE:
+
 🚫 NO REALIZO ENCUENTROS.
 🚫 NO HAGO VIDEOLLAMADAS.
 
@@ -108,7 +117,8 @@ Elige el método de pago que más te convenga, amor. 💋
 💳 1. TRANSFERENCIA BANCARIA
 
 🏦 Banco: Santander
-🔢 CLABE: `014470140190434923`
+🔢 CLABE:
+`014470140190434923`
 👤 Beneficiario: Michelle Heras
 📝 Concepto: Tu nombre de usuario de Telegram.
 
@@ -132,7 +142,7 @@ Elige el método de pago que más te convenga, amor. 💋
 💰 Grupo VIP: $15 USD
 🎀 Tangas usadas: $130 USD
 
-💳 2. 【entity-PAYPAL¦canonical_name=PAYPAL】 + COMISIÓN
+💳 2. 【entity-PAYPAL¦canonical_name=PayPal】 + COMISIÓN
 
 🔗 https://www.paypal.me/soyandiwin
 
@@ -156,6 +166,29 @@ Una vez realizado tu pago:
 
 💋 Mich Ivy"""
 
+MENU_TANGAS = """🎀 ¡CLARO QUE SÍ, AMOR! 😈💕
+
+Mis tanguitas, claro que son usadas por mí. Duermo con ellas para que se mojen y conserven ese aroma tan rico y especial que sé que te encantará. 💦💋
+
+✨ ¿CÓMO REALIZAR TU COMPRA?
+
+💳 1. Realiza tu pago.
+
+📸 2. Una vez realizado, escribe “YA PAGUÉ” y envíame tu comprobante.
+
+👙 3. Mich Ivy te atenderá personalmente, te mostrará las tanguitas disponibles para que puedas elegir tu favorita.
+
+📦 4. Te solicitará tus datos de envío para hacerte llegar tu paquete hasta tu domicilio o para recogerlo en una paquetería cercana.
+
+💕 ¡Elige tu favorita y recibe un paquetito muy especial de Mich Ivy! 😘🎀
+
+📦 ¡Envío incluido!
+
+💰 México: $900 MXN
+💰 USA: $130 USD / PayPal $140 USD
+
+👉 Escribe PAGAR para recibir los métodos de pago."""
+
 MENU_AYUDA_GENERAL = """💕 ¡Holaaa, amor! 💖
 
 Soy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.
@@ -167,6 +200,12 @@ Para conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.
 
 💳 “Pagar”
 Para consultar mis métodos de pago y obtener los datos para realizar tu compra.
+
+🔄 “Renovar”
+Si ya fuiste VIP y quieres volver.
+
+🎀 “Tangas”
+Para comprar tanguitas usadas.
 
 💌 “Ayuda + tu pregunta”
 ¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?
@@ -188,6 +227,14 @@ Mich Ivy ya fue notificada de tu pregunta y te responderá personalmente en cuan
 ✨ Gracias por tu paciencia y por esperar un poquito.
 
 💋 ¡En breve estaremos contigo!"""
+
+MENU_REMITLY_CLIENTE = """💕 ¡Perfecto, amor! 💖
+
+Mich Ivy ya recibió tu solicitud. 🎀
+
+💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de 【entity-Remitly¦canonical_name=REMITLY】.
+
+✨ ¡Gracias por tu paciencia! 💋"""
 
 MENU_NO_ENCUENTROS = """💕 ¡Hola, amor! 💖
 
@@ -219,19 +266,19 @@ async def revisar_vencidos(context):
             pass
         if uid in usuarios:
             del usuarios[uid]
-        historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "VENCIDO AUTO", "nombre": str(nombre), "user_id": uid})
+        historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "VENCIDO AUTO - SACADO Y QUITADO DE EXPULSADOS", "nombre": str(nombre), "user_id": uid})
         guardar()
         try:
-            await context.bot.send_message(ADMIN_ID, "Se acabo su VIP y lo saque solo: " + str(nombre) + " ID " + str(uid))
+            await context.bot.send_message(ADMIN_ID, "Se acabo su VIP y lo saque solo y lo quite de expulsados: " + str(nombre) + " ID " + str(uid) + "\nCuando renueve le puedes crear link nuevo sin problema.")
         except:
             pass
         try:
-            await context.bot.send_message(int(uid), "Tu acceso VIP termino. Si quieres renovar, escribe PAGAR.")
+            await context.bot.send_message(int(uid), "Tu acceso VIP termino. Si quieres renovar, escribe RENOVAR.")
         except:
             pass
 
 async def start(update, context):
-    await update.message.reply_text(MENU_VIP)
+    await update.message.reply_text(MENU_VIP, disable_web_page_preview=True)
 
 async def id_cmd(update, context):
     u = update.effective_user
@@ -245,7 +292,7 @@ async def ver(update, context):
         return
     txt = "VIP ACTIVOS:\n\n"
     for uid, d in usuarios.items():
-        txt += str(d.get("nombre")) + " @" + str(d.get("username")) + " ID " + str(uid) + " Expira: " + str(d.get("expira")) + "\n"
+        txt += str(d.get("nombre")) + " @" + str(d.get("username")) + " ID " + str(uid) + " Expira: " + str(d.get("expira")) + " Tema: " + str(d.get("tema", "")) + "\n"
     await update.message.reply_text(txt)
 
 async def historial_cmd(update, context):
@@ -276,7 +323,7 @@ async def quitar(update, context):
         del usuarios[uid]
     historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "QUITADO", "nombre": str(nombre), "user_id": uid})
     guardar()
-    await update.message.reply_text("Quitado: " + str(nombre))
+    await update.message.reply_text("Quitado y sacado de expulsados: " + str(nombre))
 
 async def agregar_cmd(update, context):
     if update.effective_user.id != ADMIN_ID:
@@ -296,26 +343,32 @@ async def agregar_usuario(context, uid, dias, update_or_query):
     expira = (datetime.now() + timedelta(days=dias)).strftime("%Y-%m-%d")
     nombre = usuarios.get(str(uid), {}).get("nombre", str(uid))
     username = usuarios.get(str(uid), {}).get("username", "")
-    usuarios[str(uid)] = {"nombre": nombre, "username": username, "expira": expira}
+    tema = usuarios.get(str(uid), {}).get("tema", "VIP")
+    usuarios[str(uid)] = {"nombre": nombre, "username": username, "expira": expira, "tema": tema}
     historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "AGREGADO " + str(dias) + " DIAS", "nombre": str(nombre), "user_id": str(uid)})
     guardar()
     try:
-        link = await context.bot.create_chat_invite_link(GROUP_VIP_ID, member_limit=1, name="VIP " + str(uid))
+        link = await context.bot.create_chat_invite_link(GROUP_VIP_ID, member_limit=1, name="VIP " + str(uid) + " " + expira)
         invite = link.invite_link
-    except:
-        invite = "Error creando link. Revisa que el bot sea admin."
+    except Exception as e:
+        invite = "Error creando link. Revisa que el bot sea admin con permiso de invitar."
     try:
-        await context.bot.send_message(int(uid), "Listo. Ya tienes VIP por " + str(dias) + " dias, hasta " + expira + ".\n\nEntra aqui:\n" + invite)
+        msg = "Listo. Ya tienes VIP por " + str(dias) + " dias, hasta " + expira + ".\n\nEntra aqui con tu link nuevo de 1 solo uso:\n" + invite
+        await context.bot.send_message(int(uid), msg, disable_web_page_preview=True)
+        if str(uid) not in historial_chat:
+            historial_chat[str(uid)] = []
+        historial_chat[str(uid)].append("BOT: " + msg)
+        guardar()
     except:
         pass
-    msg2 = "Agregado " + str(nombre) + " por " + str(dias) + " dias hasta " + expira + ".\nLink: " + invite
+    msg2 = "Agregado " + str(nombre) + " por " + str(dias) + " dias hasta " + expira + ".\nLink NUEVO creado: " + invite
     if hasattr(update_or_query, "message") and update_or_query.message:
         try:
-            await update_or_query.message.reply_text(msg2)
+            await update_or_query.message.reply_text(msg2, disable_web_page_preview=True)
         except:
-            await context.bot.send_message(ADMIN_ID, msg2)
+            await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
     else:
-        await context.bot.send_message(ADMIN_ID, msg2)
+        await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
 
 async def chat_cmd(update, context):
     if update.effective_user.id != ADMIN_ID:
@@ -327,26 +380,49 @@ async def chat_cmd(update, context):
     texto = " ".join(context.args[1:])
     try:
         await context.bot.send_message(int(uid), texto)
+        if str(uid) not in historial_chat:
+            historial_chat[str(uid)] = []
+        historial_chat[str(uid)].append("TU (Mich): " + texto)
+        guardar()
         await update.message.reply_text("Mensaje enviado.")
     except:
         await update.message.reply_text("No se pudo enviar.")
 
-def botones_admin(u, tipo):
+def texto_historial(uid):
+    h = historial_chat.get(str(uid), [])
+    if not h:
+        return "Sin historial previo."
+    return "\n".join(h)
+
+def botones_vip(u):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("AGREGAR 1 MES", callback_data="add_30_" + str(u.id))],
         [InlineKeyboardButton("AGREGAR OTROS DIAS", callback_data="add_custom_" + str(u.id))],
         [InlineKeyboardButton("ABRIR CHAT CON EL", url="tg://user?id=" + str(u.id))],
     ])
 
-async def avisar_admin(context, u, texto, tipo):
-    kb = botones_admin(u, tipo)
-    aviso = tipo + "\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username) + "\nID: " + str(u.id) + "\n\nMensaje: " + texto
-    if tipo == "PREGUNTA NO CONTEMPLADA":
-        aviso += "\n\nDale a ABRIR CHAT para contestarle tu directo."
+def botones_solo_chat(u):
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("ABRIR CHAT CON EL", url="tg://user?id=" + str(u.id))],
+    ])
+
+async def avisar_admin(context, u, texto, tipo, es_vip=True):
+    if es_vip:
+        kb = botones_vip(u)
+    else:
+        kb = botones_solo_chat(u)
+    aviso = tipo + "\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username) + "\nID: " + str(u.id) + "\n\nMensaje actual: " + texto + "\n\nHISTORIAL COMPLETO:\n" + texto_historial(u.id)
     try:
-        await context.bot.send_message(ADMIN_ID, aviso, reply_markup=kb)
+        await context.bot.send_message(ADMIN_ID, aviso, reply_markup=kb, disable_web_page_preview=True)
     except:
         pass
+
+async def enviar_cliente(update, u, texto):
+    await update.message.reply_text(texto, parse_mode="Markdown", disable_web_page_preview=True)
+    if str(u.id) not in historial_chat:
+        historial_chat[str(u.id)] = []
+    historial_chat[str(u.id)].append("BOT: " + texto)
+    guardar()
 
 async def recibir_mensaje(update, context):
     u = update.effective_user
@@ -363,55 +439,103 @@ async def recibir_mensaje(update, context):
     if u.id == ADMIN_ID:
         return
     texto = msg.text or msg.caption or ""
-    usuarios.setdefault(str(u.id), {"nombre": u.first_name, "username": u.username or "", "expira": "PENDIENTE"})
+    if str(u.id) not in usuarios:
+        usuarios[str(u.id)] = {"nombre": u.first_name, "username": u.username or "", "expira": "PENDIENTE", "tema": "VIP"}
+    if str(u.id) not in historial_chat:
+        historial_chat[str(u.id)] = []
+    historial_chat[str(u.id)].append("CLIENTE: " + texto)
+    guardar()
 
-    # 1. ENCUENTROS / SCORT / VIDEOLLAMADA - prioridad maxima
-    if contiene(texto, ["encuentro", "encontrarnos", "vernos", "ver nos", "scort", "escort", "escolt", "videollamada", "video llamada", "videollamadas", "llamada", "sexo en vivo contigo", "cita", "salir contigo", "hotel", "motel"]):
-        await msg.reply_text(MENU_NO_ENCUENTROS)
-        await avisar_admin(context, u, texto, "PREGUNTO POR ENCUENTRO / SCORT / VIDEOLLAMADA")
+    # 1. AYUDA en cualquier parte - GANA SIEMPRE
+    if contiene(texto, ["ayuda", "ayudame", "duda", "pregunta"]):
+        usuarios[str(u.id)]["tema"] = "AYUDA"
+        guardar()
+        await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+        await avisar_admin(context, u, texto, "PREGUNTA NO CONTEMPLADA", es_vip=False)
         return
 
-    # 2. FOTO = COMPROBANTE
+    # 2. ENCUENTROS / SCORT / VIDEOLLAMADA
+    if contiene(texto, ["encuentro", "encontrarnos", "vernos", "scort", "escort", "escolt", "videollamada", "video llamada", "videollamadas", "llamada", "cita", "salir contigo", "hotel", "motel"]):
+        await enviar_cliente(update, u, MENU_NO_ENCUENTROS)
+        return
+
+    # 3. FOTO = COMPROBANTE - decide VIP o TANGA por tema
     if msg.photo:
-        kb = botones_admin(u, "COMPROBANTE")
-        aviso = "COMPROBANTE RECIBIDO\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username) + "\nID: " + str(u.id) + "\n\nMensaje: " + texto + "\n\nRevisa la foto y dale a AGREGAR 1 MES o AGREGAR OTROS DIAS."
-        try:
-            await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
-        except:
-            pass
-        await msg.reply_text(MENU_AYUDA_LISTO)
+        tema = usuarios[str(u.id)].get("tema", "VIP")
+        if tema == "TANGA":
+            await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+            kb = botones_solo_chat(u)
+            aviso = "PAGO TANGA - NO AGREGAR AL VIP\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username) + "\nID: " + str(u.id) + "\n\nMensaje: " + texto + "\n\nHISTORIAL COMPLETO:\n" + texto_historial(u.id) + "\n\nAtiendelo tu personalmente para mostrarle las tanguitas."
+            try:
+                await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
+            except:
+                pass
+        else:
+            await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+            kb = botones_vip(u)
+            aviso = "COMPROBANTE RECIBIDO - PAGO VIP / RENOVAR\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username) + "\nID: " + str(u.id) + "\n\nMensaje: " + texto + "\n\nHISTORIAL COMPLETO:\n" + texto_historial(u.id)
+            try:
+                await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
+            except:
+                pass
         return
 
-    # 3. YA PAGUE - con variantes aunque escriban mal
+    # 4. YA PAGUE - con variantes, decide VIP o TANGA
     if contiene(texto, ["ya pag", "ya page", "ya paghe", "pague", "page", "paghe", "comprobante", "deposite", "deposito", "transfer", "ya quedo", "ya te mande", "listo ya"]):
-        await msg.reply_text("💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante para que Mich Ivy te confirme. 🎀\n\n" + MENU_PAGO, parse_mode="Markdown")
-        await avisar_admin(context, u, texto, "DICE QUE YA PAGO - PIDE COMPROBANTE")
+        tema = usuarios[str(u.id)].get("tema", "VIP")
+        if tema == "TANGA":
+            await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante de tu tanguita para que Mich Ivy te atienda personalmente. 🎀")
+            await avisar_admin(context, u, texto, "DICE QUE YA PAGO POR TANGA - PIDE COMPROBANTE - NO AGREGAR AL VIP", es_vip=False)
+        else:
+            await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante para que Mich Ivy te confirme. 🎀\n\n" + MENU_PAGO)
+            await avisar_admin(context, u, texto, "DICE QUE YA PAGO VIP / RENOVAR - PIDE COMPROBANTE", es_vip=True)
         return
 
-    # 4. REMITLY
-    if contiene(texto, ["remitly", "remitli", "remitlyy", "remiti"]):
-        await msg.reply_text("💕 ¡Listo, amor! 💖\n\nMich Ivy te proporcionará personalmente los datos para tu pago por Remitly. 🎀\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas usadas: $130 USD\n\n" + MENU_AYUDA_LISTO)
-        await avisar_admin(context, u, texto, "PIDE 【entity-REMITLY¦canonical_name=REMITLY】 - TU LE DAS LOS DATOS")
+    # 5. REMITLY
+    if contiene(texto, ["remitly", "remitli", "remiti"]):
+        usuarios[str(u.id)]["tema"] = "REMITLY"
+        guardar()
+        await enviar_cliente(update, u, MENU_REMITLY_CLIENTE)
+        await avisar_admin(context, u, texto, "SOLICITA INFORMACION DE PAGO - 【entity-REMITLY¦canonical_name=REMITLY】", es_vip=False)
         return
 
-    # 5. PAGAR
-    if contiene(texto, ["pagar", "pago", "como pago", "metodos de pago", "metodo de pago", "quiero pagar", "me quiero unir", "unirme", "comprar", "cuanto cuesta", "cuanto sale", "precio"]):
-        await msg.reply_text(MENU_PAGO, parse_mode="Markdown")
+    # 6. TANGAS - cualquier variante
+    if contiene(texto, ["tanga", "tanguita", "tanguitas", "tangas", "tangita", "paquetito", "calzon", "calzones", "ropa interior usada", "usada"]):
+        usuarios[str(u.id)]["tema"] = "TANGA"
+        guardar()
+        await enviar_cliente(update, u, MENU_TANGAS)
         return
 
-    # 6. INFO VIP / CONTENIDO
-    if contiene(texto, ["vip", "informacion", "info", "contenido", "grupo", "que incluye", "que tiene", "tanga", "tangas", "fotos", "videos", "lives", "en vivo"]):
-        await msg.reply_text(MENU_VIP)
+    # 7. RENOVAR
+    if contiene(texto, ["renovar", "renuevo", "renovacion", "volver al vip", "regresar al vip", "volver a entrar"]):
+        usuarios[str(u.id)]["tema"] = "VIP"
+        guardar()
+        await enviar_cliente(update, u, MENU_PAGO)
+        await avisar_admin(context, u, texto, "QUIERE RENOVAR - YA FUE VIP ANTES", es_vip=True)
         return
 
-    # 7. AYUDA + PREGUNTA
-    if contiene(texto, ["ayuda", "ayudame", "ayudame", "duda", "pregunta", "colaboracion", "colaborar", "campana", "campaña", "publicidad", "negocio", "otro contenido", "contenido individual", "personalizado"]):
-        await msg.reply_text(MENU_AYUDA_LISTO)
-        await avisar_admin(context, u, texto, "PREGUNTA NO CONTEMPLADA")
+    # 8. PAGAR
+    if contiene(texto, ["pagar", "pago", "como pago", "metodos de pago", "metodo de pago", "quiero pagar", "me quiero unir", "unirme", "comprar vip", "cuanto cuesta", "cuanto sale", "precio vip"]):
+        usuarios[str(u.id)]["tema"] = "VIP"
+        guardar()
+        await enviar_cliente(update, u, MENU_PAGO)
         return
 
-    # 8. CUALQUIER OTRA COSA = MENU DE AYUDA
-    await msg.reply_text(MENU_AYUDA_GENERAL)
+    # 9. INFO VIP / CONTENIDO
+    if contiene(texto, ["vip", "informacion", "info", "contenido", "grupo", "que incluye", "que tiene", "fotos", "videos", "lives", "en vivo", "hola", "buenas"]):
+        await enviar_cliente(update, u, MENU_VIP)
+        return
+
+    # 10. COLABORACION / CAMPANA - va como ayuda
+    if contiene(texto, ["colaboracion", "colaborar", "campana", "campaña", "publicidad", "negocio", "contenido individual", "personalizado"]):
+        usuarios[str(u.id)]["tema"] = "AYUDA"
+        guardar()
+        await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+        await avisar_admin(context, u, texto, "PREGUNTA NO CONTEMPLADA - COLABORACION / CAMPANA", es_vip=False)
+        return
+
+    # 11. CUALQUIER OTRA COSA = MENU DE AYUDA GENERAL - sin avisarte
+    await enviar_cliente(update, u, MENU_AYUDA_GENERAL)
 
 async def botones(update, context):
     q = update.callback_query
