@@ -1,7 +1,6 @@
 import os
 import threading
 import json
-import asyncio
 from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -256,12 +255,7 @@ def main():
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, recibir_mensaje))
     print("Bot VIP Directo corriendo...")
-    try:
-        asyncio.run(app.bot.delete_webhook(drop_pending_updates=True))
-        print("Webhook viejo borrado")
-    except Exception as e:
-        print("No se pudo borrar webhook")
-    app.run_polling(drop_pending_updates=False)
+    app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
     main()
