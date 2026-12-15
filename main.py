@@ -2,7 +2,6 @@ import os
 import threading
 import json
 import unicodedata
-import asyncio
 from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -136,7 +135,7 @@ Elige el método de pago que más te convenga, amor. 💋
 
 💰 Precio Grupo VIP: $200 MXN
 
-📍 2. PAGO EN EFECTIVO — OXXO
+📍 2. PAGO EN EFECTIVO — 【entity-OXXO¦canonical_name=OXXO】
 
 💳 Número de tarjeta:
 <code>4915669550533218</code>
@@ -154,7 +153,7 @@ Elige el método de pago que más te convenga, amor. 💋
 💰 Grupo VIP: $15 USD
 🎀 Tangas usadas: $130 USD
 
-💳 2. PAYPAL + COMISIÓN
+💳 2. 【entity-PAYPAL¦canonical_name=PAYPAL】 + COMISIÓN
 
 🔗 https://www.paypal.me/soyandiwin
 
@@ -261,7 +260,6 @@ Gracias por tu interés, pero quiero aclararte que:
 ¡Gracias por comprenderlo! 💋💕"""
 
 async def actualizar_log_grupo(context, u):
-    # ANTICIPADO: evita duplicados, evita editar 2 veces al mismo tiempo, evita error "not modified"
     try:
         if HISTORIAL_CHAT_ID == 0 or not u:
             return None
@@ -273,7 +271,6 @@ async def actualizar_log_grupo(context, u):
             h = historial_chat.get(uid_str, [])
             texto_log = "📂 CHAT COMO LO VE EL BOT\n\n" + str(getattr(u, "first_name", "") or "") + "\nUsername: @" + str(getattr(u, "username", "") or "") + "\nID: " + uid_str + "\nTema: " + str(usuarios.get(uid_str, {}).get("tema", "VIP")) + "\n\n━━━━━━━━━━━━━━\n\n" + "\n".join(h[-60:])
             texto_log = texto_log[:4000]
-            # Si el texto es exactamente igual al último, no hacer nada. Esto evita el duplicado.
             if ultimo_texto_log.get(uid_str) == texto_log:
                 return log_msg_id.get(uid_str)
             mid = log_msg_id.get(uid_str)
@@ -287,13 +284,10 @@ async def actualizar_log_grupo(context, u):
                     if "not modified" in err or "message is not modified" in err:
                         ultimo_texto_log[uid_str] = texto_log
                         return int(mid)
-                    # Si el mensaje ya no existe, olvidamos ese ID y creamos uno nuevo abajo, no duplicamos
                     if "not found" in err or "message to edit not found" in err or "bad request" in err:
                         log_msg_id.pop(uid_str, None)
                     else:
-                        # Cualquier otro error, no crear duplicado, salir
                         return log_msg_id.get(uid_str)
-            # Solo si no había mensaje, crear uno nuevo
             try:
                 m = await context.bot.send_message(HISTORIAL_CHAT_ID, texto_log)
                 log_msg_id[uid_str] = str(m.message_id)
@@ -519,11 +513,7 @@ def botones_pregunta(u):
     ])
 
 async def avisar_admin_minimo(context, u, texto, tipo):
-    # ANTICIPADO: aquí NO actualizamos el log, eso lo hace recibir_mensaje 1 sola vez al final. Si lo hiciéramos aquí duplicaba.
     try:
-        if HISTORIAL_CHAT_ID == ADMIN_ID:
-            await context.bot.send_message(ADMIN_ID, tipo + "\n" + texto + "\nID: " + str(u.id))
-            return
         kb = botones_pregunta(u)
         aviso = tipo + "\n\n" + texto + "\nID: " + str(u.id)
         await context.bot.send_message(ADMIN_ID, aviso, reply_markup=kb, disable_web_page_preview=True)
@@ -545,7 +535,6 @@ async def enviar_cliente(update, u, texto, es_pago=False):
         else:
             await update.message.reply_text(texto, disable_web_page_preview=True)
     except Exception:
-        # Si falla por HTML, intentar sin HTML
         try:
             await update.message.reply_text(texto, disable_web_page_preview=True)
         except:
@@ -563,7 +552,6 @@ async def enviar_cliente(update, u, texto, es_pago=False):
     else:
         historial_chat[str(u.id)].append("BOT: Envio menu ayuda")
     guardar()
-    # ANTICIPADO: aquí NO actualizamos log, se hace 1 vez al final en recibir_mensaje
 
 async def recibir_mensaje(update, context):
     try:
@@ -599,7 +587,6 @@ async def recibir_mensaje(update, context):
             historial_chat[str(u.id)].append("CLIENTE: [MENSAJE SIN TEXTO]")
         guardar()
 
-        # AYUDA siempre gana, aunque diga tangas, pagar, etc.
         if contiene(texto, ["ayuda", "ayudame", "duda", "pregunta"]):
             usuarios[str(u.id)]["tema"] = "AYUDA"
             guardar()
@@ -707,7 +694,12 @@ async def botones(update, context):
             await q.message.reply_text("Cuantos dias le agregas a " + str(uid) + "? Escribe solo el numero.")
         elif data.startswith("hist_"):
             uid = data.replace("hist_", "")
-            await q.message.reply_text("Ya está en tu chat personal, busca el mensaje de esta persona, ahí está todo actualizado. ID: " + str(uid))
+            h = historial_chat.get(str(uid), [])
+            if not h:
+                await q.message.reply_text("Sin historial para " + str(uid) + ". Si acabas de hacer deploy, el historial se resetea y empieza de nuevo desde ese deploy.")
+                return
+            txt = "HISTORIAL COMPLETO - ID " + str(uid) + ":\n\n" + "\n".join(h)
+            await q.message.reply_text(txt[:4000])
     except Exception:
         pass
 
