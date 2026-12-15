@@ -1,4 +1,5 @@
 import os
+import asyncio
 import threading
 import json
 from datetime import datetime, timedelta
@@ -168,6 +169,7 @@ def main():
     if not BOT_TOKEN:
         print("ERROR: Falta BOT_TOKEN en Environment", flush=True)
         return
+    asyncio.set_event_loop(asyncio.new_event_loop())
     keep_alive()
     application = Application.builder().token(BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", cmd_start))
