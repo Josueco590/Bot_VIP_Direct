@@ -2,6 +2,7 @@ import os
 import threading
 import json
 import unicodedata
+import asyncio
 from datetime import datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -19,6 +20,8 @@ usuarios = {}
 historial = []
 historial_chat = {}
 log_msg_id = {}
+ultimo_texto_log = {}
+actualizando = set()
 esperando_dias = set()
 app_flask = Flask(__name__)
 
@@ -46,9 +49,12 @@ def cargar():
         pass
 
 def limpiar(texto):
-    texto = texto.lower()
-    texto = "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
-    return texto
+    try:
+        texto = (texto or "").lower()
+        texto = "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
+        return texto
+    except:
+        return ""
 
 def contiene(texto, palabras):
     t = limpiar(texto)
@@ -130,7 +136,7 @@ Elige el método de pago que más te convenga, amor. 💋
 
 💰 Precio Grupo VIP: $200 MXN
 
-📍 2. PAGO EN EFECTIVO — 【entity-OXXO¦canonical_name=OXXO】
+📍 2. PAGO EN EFECTIVO — OXXO
 
 💳 Número de tarjeta:
 <code>4915669550533218</code>
@@ -141,14 +147,14 @@ Elige el método de pago que más te convenga, amor. 💋
 
 🇺🇸 MÉTODOS DE PAGO — USA
 
-💸 1. 【entity-REMITLY¦canonical_name=REMITLY】
+💸 1. 【entity-REMITLY¦canonical_name=Remitly】
 
-💕 Escribe la palabra 【entity-REMITLY¦canonical_name=REMITLY】 y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
+💕 Escribe la palabra 【entity-REMITLY¦canonical_name=Remitly】 y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.
 
 💰 Grupo VIP: $15 USD
 🎀 Tangas usadas: $130 USD
 
-💳 2. 【entity-PAYPAL¦canonical_name=PAYPAL】 + COMISIÓN
+💳 2. PAYPAL + COMISIÓN
 
 🔗 https://www.paypal.me/soyandiwin
 
@@ -238,7 +244,7 @@ MENU_REMITLY_CLIENTE = """💕 ¡Perfecto, amor! 💖
 
 Mich Ivy ya recibió tu solicitud. 🎀
 
-💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de 【entity-Remitly¦canonical_name=REMITLY】.
+💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de 【entity-Remitly¦canonical_name=Remitly】.
 
 ✨ ¡Gracias por tu paciencia! 💋"""
 
@@ -255,186 +261,242 @@ Gracias por tu interés, pero quiero aclararte que:
 ¡Gracias por comprenderlo! 💋💕"""
 
 async def actualizar_log_grupo(context, u):
-    if HISTORIAL_CHAT_ID == 0:
-        return None
-    h = historial_chat.get(str(u.id), [])
-    texto_log = "📂 CHAT COMO LO VE EL BOT\n\n" + str(u.first_name) + "\nUsername: @" + str(u.username or "") + "\nID: " + str(u.id) + "\nTema: " + str(usuarios.get(str(u.id), {}).get("tema", "VIP")) + "\n\n━━━━━━━━━━━━━━\n\n" + "\n".join(h[-60:])
-    texto_log = texto_log[:4000]
+    # ANTICIPADO: evita duplicados, evita editar 2 veces al mismo tiempo, evita error "not modified"
     try:
-        if str(u.id) in log_msg_id:
-            await context.bot.edit_message_text(texto_log, chat_id=HISTORIAL_CHAT_ID, message_id=int(log_msg_id[str(u.id)]))
-            return int(log_msg_id[str(u.id)])
-        else:
-            m = await context.bot.send_message(HISTORIAL_CHAT_ID, texto_log)
-            log_msg_id[str(u.id)] = str(m.message_id)
-            guardar()
-            return m.message_id
-    except:
-        try:
-            m = await context.bot.send_message(HISTORIAL_CHAT_ID, texto_log)
-            log_msg_id[str(u.id)] = str(m.message_id)
-            guardar()
-            return m.message_id
-        except:
+        if HISTORIAL_CHAT_ID == 0 or not u:
             return None
+        uid_str = str(u.id)
+        if uid_str in actualizando:
+            return log_msg_id.get(uid_str)
+        actualizando.add(uid_str)
+        try:
+            h = historial_chat.get(uid_str, [])
+            texto_log = "📂 CHAT COMO LO VE EL BOT\n\n" + str(getattr(u, "first_name", "") or "") + "\nUsername: @" + str(getattr(u, "username", "") or "") + "\nID: " + uid_str + "\nTema: " + str(usuarios.get(uid_str, {}).get("tema", "VIP")) + "\n\n━━━━━━━━━━━━━━\n\n" + "\n".join(h[-60:])
+            texto_log = texto_log[:4000]
+            # Si el texto es exactamente igual al último, no hacer nada. Esto evita el duplicado.
+            if ultimo_texto_log.get(uid_str) == texto_log:
+                return log_msg_id.get(uid_str)
+            mid = log_msg_id.get(uid_str)
+            if mid:
+                try:
+                    await context.bot.edit_message_text(texto_log, chat_id=HISTORIAL_CHAT_ID, message_id=int(mid))
+                    ultimo_texto_log[uid_str] = texto_log
+                    return int(mid)
+                except Exception as e:
+                    err = str(e).lower()
+                    if "not modified" in err or "message is not modified" in err:
+                        ultimo_texto_log[uid_str] = texto_log
+                        return int(mid)
+                    # Si el mensaje ya no existe, olvidamos ese ID y creamos uno nuevo abajo, no duplicamos
+                    if "not found" in err or "message to edit not found" in err or "bad request" in err:
+                        log_msg_id.pop(uid_str, None)
+                    else:
+                        # Cualquier otro error, no crear duplicado, salir
+                        return log_msg_id.get(uid_str)
+            # Solo si no había mensaje, crear uno nuevo
+            try:
+                m = await context.bot.send_message(HISTORIAL_CHAT_ID, texto_log)
+                log_msg_id[uid_str] = str(m.message_id)
+                ultimo_texto_log[uid_str] = texto_log
+                guardar()
+                return m.message_id
+            except Exception:
+                return None
+        finally:
+            actualizando.discard(uid_str)
+    except Exception:
+        return None
 
 async def revisar_vencidos(context):
-    hoy = datetime.now().strftime("%Y-%m-%d")
-    vencidos = []
-    for uid, d in list(usuarios.items()):
-        expira = str(d.get("expira", ""))
-        if expira == "PENDIENTE" or expira == "":
-            continue
-        if expira <= hoy:
-            vencidos.append(uid)
-    for uid in vencidos:
-        nombre = usuarios.get(uid, {}).get("nombre", uid)
+    try:
+        hoy = datetime.now().strftime("%Y-%m-%d")
+        vencidos = []
+        for uid, d in list(usuarios.items()):
+            expira = str(d.get("expira", ""))
+            if expira == "PENDIENTE" or expira == "":
+                continue
+            if expira <= hoy:
+                vencidos.append(uid)
+        for uid in vencidos:
+            nombre = usuarios.get(uid, {}).get("nombre", uid)
+            try:
+                await context.bot.ban_chat_member(GROUP_VIP_ID, int(uid))
+                await context.bot.unban_chat_member(GROUP_VIP_ID, int(uid))
+            except:
+                pass
+            if uid in usuarios:
+                del usuarios[uid]
+            historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "VENCIDO AUTO", "nombre": str(nombre), "user_id": uid})
+            guardar()
+            try:
+                await context.bot.send_message(ADMIN_ID, "Se acabo su VIP y lo saque solo y lo quite de expulsados: " + str(nombre) + " ID " + str(uid))
+            except:
+                pass
+            try:
+                await context.bot.send_message(int(uid), "Tu acceso VIP termino. Si quieres renovar, escribe RENOVAR.")
+            except:
+                pass
+    except Exception:
+        pass
+
+async def start(update, context):
+    try:
+        await update.message.reply_text(MENU_VIP, disable_web_page_preview=True)
+    except:
+        pass
+
+async def id_cmd(update, context):
+    try:
+        u = update.effective_user
+        await update.message.reply_text("Tu ID es: <code>" + str(u.id) + "</code>", parse_mode="HTML")
+    except:
+        pass
+
+async def ver(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    try:
+        if not usuarios:
+            await update.message.reply_text("No hay usuarios VIP.")
+            return
+        txt = "VIP ACTIVOS:\n\n"
+        for uid, d in usuarios.items():
+            txt += str(d.get("nombre")) + " ID " + str(uid) + " Expira: " + str(d.get("expira")) + "\n"
+        await update.message.reply_text(txt[:4000])
+    except:
+        pass
+
+async def historial_cmd(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    try:
+        if not historial:
+            await update.message.reply_text("Historial vacio.")
+            return
+        txt = "HISTORIAL:\n\n"
+        for h in historial[-30:]:
+            txt += str(h.get("fecha")) + " " + str(h.get("accion")) + " " + str(h.get("nombre")) + "\n"
+        await update.message.reply_text(txt[:4000])
+    except:
+        pass
+
+async def ver_chat_cmd(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    try:
+        if not context.args:
+            await update.message.reply_text("Uso: /verchat ID")
+            return
+        uid = context.args[0]
+        h = historial_chat.get(str(uid), [])
+        if not h:
+            await update.message.reply_text("Sin historial para " + str(uid))
+            return
+        txt = "HISTORIAL CHAT " + str(uid) + ":\n\n" + "\n".join(h)
+        await update.message.reply_text(txt[:4000])
+    except:
+        pass
+
+async def quitar(update, context):
+    if update.effective_user.id != ADMIN_ID:
+        return
+    try:
+        if not context.args:
+            await update.message.reply_text("Uso: /quitar ID")
+            return
+        uid = context.args[0]
         try:
             await context.bot.ban_chat_member(GROUP_VIP_ID, int(uid))
             await context.bot.unban_chat_member(GROUP_VIP_ID, int(uid))
         except:
             pass
+        nombre = usuarios.get(uid, {}).get("nombre", uid)
         if uid in usuarios:
             del usuarios[uid]
-        historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "VENCIDO AUTO", "nombre": str(nombre), "user_id": uid})
+        historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "QUITADO", "nombre": str(nombre), "user_id": uid})
         guardar()
-        try:
-            await context.bot.send_message(ADMIN_ID, "Se acabo su VIP y lo saque solo y lo quite de expulsados: " + str(nombre) + " ID " + str(uid))
-        except:
-            pass
-        try:
-            await context.bot.send_message(int(uid), "Tu acceso VIP termino. Si quieres renovar, escribe RENOVAR.")
-        except:
-            pass
-
-async def start(update, context):
-    await update.message.reply_text(MENU_VIP, disable_web_page_preview=True)
-
-async def id_cmd(update, context):
-    u = update.effective_user
-    await update.message.reply_text("Tu ID es: <code>" + str(u.id) + "</code>", parse_mode="HTML")
-
-async def ver(update, context):
-    if update.effective_user.id != ADMIN_ID:
-        return
-    if not usuarios:
-        await update.message.reply_text("No hay usuarios VIP.")
-        return
-    txt = "VIP ACTIVOS:\n\n"
-    for uid, d in usuarios.items():
-        txt += str(d.get("nombre")) + " ID " + str(uid) + " Expira: " + str(d.get("expira")) + "\n"
-    await update.message.reply_text(txt)
-
-async def historial_cmd(update, context):
-    if update.effective_user.id != ADMIN_ID:
-        return
-    if not historial:
-        await update.message.reply_text("Historial vacio.")
-        return
-    txt = "HISTORIAL:\n\n"
-    for h in historial[-30:]:
-        txt += str(h.get("fecha")) + " " + str(h.get("accion")) + " " + str(h.get("nombre")) + "\n"
-    await update.message.reply_text(txt)
-
-async def ver_chat_cmd(update, context):
-    if update.effective_user.id != ADMIN_ID:
-        return
-    if not context.args:
-        await update.message.reply_text("Uso: /verchat ID")
-        return
-    uid = context.args[0]
-    h = historial_chat.get(str(uid), [])
-    if not h:
-        await update.message.reply_text("Sin historial para " + str(uid))
-        return
-    txt = "HISTORIAL CHAT " + str(uid) + ":\n\n" + "\n".join(h)
-    await update.message.reply_text(txt[:4000])
-
-async def quitar(update, context):
-    if update.effective_user.id != ADMIN_ID:
-        return
-    if not context.args:
-        await update.message.reply_text("Uso: /quitar ID")
-        return
-    uid = context.args[0]
-    try:
-        await context.bot.ban_chat_member(GROUP_VIP_ID, int(uid))
-        await context.bot.unban_chat_member(GROUP_VIP_ID, int(uid))
+        await update.message.reply_text("Quitado y sacado de expulsados: " + str(nombre))
     except:
         pass
-    nombre = usuarios.get(uid, {}).get("nombre", uid)
-    if uid in usuarios:
-        del usuarios[uid]
-    historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "QUITADO", "nombre": str(nombre), "user_id": uid})
-    guardar()
-    await update.message.reply_text("Quitado y sacado de expulsados: " + str(nombre))
 
 async def agregar_cmd(update, context):
     if update.effective_user.id != ADMIN_ID:
         return
-    if len(context.args) < 2:
-        await update.message.reply_text("Uso: /agregar ID DIAS")
-        return
-    uid = context.args[0]
     try:
-        dias = int(context.args[1])
-    except:
-        await update.message.reply_text("Los dias deben ser numero.")
-        return
-    await agregar_usuario(context, uid, dias, update)
-
-async def agregar_usuario(context, uid, dias, update_or_query):
-    expira = (datetime.now() + timedelta(days=dias)).strftime("%Y-%m-%d")
-    nombre = usuarios.get(str(uid), {}).get("nombre", str(uid))
-    username = usuarios.get(str(uid), {}).get("username", "")
-    tema = usuarios.get(str(uid), {}).get("tema", "VIP")
-    usuarios[str(uid)] = {"nombre": nombre, "username": username, "expira": expira, "tema": tema}
-    historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "AGREGADO " + str(dias) + " DIAS", "nombre": str(nombre), "user_id": str(uid)})
-    guardar()
-    try:
-        link = await context.bot.create_chat_invite_link(GROUP_VIP_ID, member_limit=1, name="VIP " + str(uid) + " " + expira)
-        invite = link.invite_link
-    except:
-        invite = "Error creando link. Revisa que el bot sea admin con permiso de invitar."
-    try:
-        msg = "Listo. Ya tienes VIP por " + str(dias) + " dias, hasta " + expira + ".\n\nEntra aqui con tu link nuevo de 1 solo uso:\n" + invite
-        await context.bot.send_message(int(uid), msg, disable_web_page_preview=True)
-        if str(uid) not in historial_chat:
-            historial_chat[str(uid)] = []
-        historial_chat[str(uid)].append("BOT: Envio link nuevo VIP")
-        guardar()
-        u_fake = type("obj", (object,), {"id": int(uid), "first_name": nombre, "username": username})()
-        await actualizar_log_grupo(context, u_fake)
+        if len(context.args) < 2:
+            await update.message.reply_text("Uso: /agregar ID DIAS")
+            return
+        uid = context.args[0]
+        try:
+            dias = int(context.args[1])
+        except:
+            await update.message.reply_text("Los dias deben ser numero.")
+            return
+        await agregar_usuario(context, uid, dias, update)
     except:
         pass
-    msg2 = "Agregado " + str(nombre) + " por " + str(dias) + " dias hasta " + expira + ".\nLink NUEVO: " + invite
-    if hasattr(update_or_query, "message") and update_or_query.message:
+
+async def agregar_usuario(context, uid, dias, update_or_query):
+    try:
+        expira = (datetime.now() + timedelta(days=dias)).strftime("%Y-%m-%d")
+        nombre = usuarios.get(str(uid), {}).get("nombre", str(uid))
+        username = usuarios.get(str(uid), {}).get("username", "")
+        tema = usuarios.get(str(uid), {}).get("tema", "VIP")
+        usuarios[str(uid)] = {"nombre": nombre, "username": username, "expira": expira, "tema": tema}
+        historial.append({"fecha": datetime.now().strftime("%d/%m %H:%M"), "accion": "AGREGADO " + str(dias) + " DIAS", "nombre": str(nombre), "user_id": str(uid)})
+        guardar()
         try:
-            await update_or_query.message.reply_text(msg2, disable_web_page_preview=True)
+            link = await context.bot.create_chat_invite_link(GROUP_VIP_ID, member_limit=1, name="VIP " + str(uid) + " " + expira)
+            invite = link.invite_link
+        except Exception:
+            invite = "Error creando link. Revisa que el bot sea admin con permiso de invitar."
+        try:
+            msg = "Listo. Ya tienes VIP por " + str(dias) + " dias, hasta " + expira + ".\n\nEntra aqui con tu link nuevo de 1 solo uso:\n" + invite
+            await context.bot.send_message(int(uid), msg, disable_web_page_preview=True)
+            if str(uid) not in historial_chat:
+                historial_chat[str(uid)] = []
+            historial_chat[str(uid)].append("BOT: Envio link nuevo VIP")
+            guardar()
+            u_fake = type("obj", (object,), {"id": int(uid), "first_name": nombre, "username": username})()
+            await actualizar_log_grupo(context, u_fake)
         except:
-            await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
-    else:
-        await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
+            pass
+        msg2 = "Agregado " + str(nombre) + " por " + str(dias) + " dias hasta " + expira + ".\nLink NUEVO: " + invite
+        try:
+            if hasattr(update_or_query, "message") and update_or_query.message:
+                await update_or_query.message.reply_text(msg2, disable_web_page_preview=True)
+            else:
+                await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
+        except:
+            try:
+                await context.bot.send_message(ADMIN_ID, msg2, disable_web_page_preview=True)
+            except:
+                pass
+    except Exception:
+        pass
 
 async def chat_cmd(update, context):
     if update.effective_user.id != ADMIN_ID:
         return
-    if len(context.args) < 2:
-        await update.message.reply_text("Uso: /chat ID mensaje")
-        return
-    uid = context.args[0]
-    texto = " ".join(context.args[1:])
     try:
-        await context.bot.send_message(int(uid), texto)
-        if str(uid) not in historial_chat:
-            historial_chat[str(uid)] = []
-        historial_chat[str(uid)].append("TU: " + texto[:200])
-        guardar()
-        u_fake = type("obj", (object,), {"id": int(uid), "first_name": usuarios.get(str(uid), {}).get("nombre", ""), "username": usuarios.get(str(uid), {}).get("username", "")})()
-        await actualizar_log_grupo(context, u_fake)
-        await update.message.reply_text("Mensaje enviado desde el bot.")
+        if len(context.args) < 2:
+            await update.message.reply_text("Uso: /chat ID mensaje")
+            return
+        uid = context.args[0]
+        texto = " ".join(context.args[1:])
+        try:
+            await context.bot.send_message(int(uid), texto)
+            if str(uid) not in historial_chat:
+                historial_chat[str(uid)] = []
+            historial_chat[str(uid)].append("TU: " + texto[:200])
+            guardar()
+            u_fake = type("obj", (object,), {"id": int(uid), "first_name": usuarios.get(str(uid), {}).get("nombre", ""), "username": usuarios.get(str(uid), {}).get("username", "")})()
+            await actualizar_log_grupo(context, u_fake)
+            await update.message.reply_text("Mensaje enviado desde el bot.")
+        except:
+            await update.message.reply_text("No se pudo enviar. El cliente tiene que haberle dado /start al bot primero.")
     except:
-        await update.message.reply_text("No se pudo enviar.")
+        pass
 
 def botones_vip(u):
     return InlineKeyboardMarkup([
@@ -457,33 +519,37 @@ def botones_pregunta(u):
     ])
 
 async def avisar_admin_minimo(context, u, texto, tipo):
-    if HISTORIAL_CHAT_ID == ADMIN_ID:
-        await actualizar_log_grupo(context, u)
-        try:
-            await context.bot.send_message(ADMIN_ID, tipo + "\n" + texto + "\nID: " + str(u.id))
-        except:
-            pass
-        return
-    kb = botones_pregunta(u)
-    aviso = tipo + "\n\n" + texto + "\nID: " + str(u.id)
+    # ANTICIPADO: aquí NO actualizamos el log, eso lo hace recibir_mensaje 1 sola vez al final. Si lo hiciéramos aquí duplicaba.
     try:
+        if HISTORIAL_CHAT_ID == ADMIN_ID:
+            await context.bot.send_message(ADMIN_ID, tipo + "\n" + texto + "\nID: " + str(u.id))
+            return
+        kb = botones_pregunta(u)
+        aviso = tipo + "\n\n" + texto + "\nID: " + str(u.id)
         await context.bot.send_message(ADMIN_ID, aviso, reply_markup=kb, disable_web_page_preview=True)
     except:
         pass
 
 async def avisar_admin_comprobante(context, u, texto, tipo, es_vip=True):
-    kb = botones_vip(u) if es_vip else botones_solo_chat(u)
-    aviso = tipo + "\n\n" + texto + "\nID: " + str(u.id)
     try:
+        kb = botones_vip(u) if es_vip else botones_solo_chat(u)
+        aviso = tipo + "\n\n" + texto + "\nID: " + str(u.id)
         await context.bot.send_message(ADMIN_ID, aviso, reply_markup=kb, disable_web_page_preview=True)
     except:
         pass
 
 async def enviar_cliente(update, u, texto, es_pago=False):
-    if es_pago:
-        await update.message.reply_text(texto, parse_mode="HTML", disable_web_page_preview=True)
-    else:
-        await update.message.reply_text(texto, disable_web_page_preview=True)
+    try:
+        if es_pago:
+            await update.message.reply_text(texto, parse_mode="HTML", disable_web_page_preview=True)
+        else:
+            await update.message.reply_text(texto, disable_web_page_preview=True)
+    except Exception:
+        # Si falla por HTML, intentar sin HTML
+        try:
+            await update.message.reply_text(texto, disable_web_page_preview=True)
+        except:
+            pass
     if str(u.id) not in historial_chat:
         historial_chat[str(u.id)] = []
     if es_pago:
@@ -497,137 +563,153 @@ async def enviar_cliente(update, u, texto, es_pago=False):
     else:
         historial_chat[str(u.id)].append("BOT: Envio menu ayuda")
     guardar()
+    # ANTICIPADO: aquí NO actualizamos log, se hace 1 vez al final en recibir_mensaje
 
 async def recibir_mensaje(update, context):
-    u = update.effective_user
-    msg = update.message
-    if msg.chat.type != "private":
-        return
-    if u.id == ADMIN_ID and u.id in esperando_dias:
-        if msg.text and msg.text.isdigit():
-            esperando_dias.discard(u.id)
-            uid_p = context.bot_data.get("pendiente_uid")
-            if uid_p:
-                await agregar_usuario(context, uid_p, int(msg.text), update)
-                return
-            await msg.reply_text("Sin usuario pendiente.")
+    try:
+        u = update.effective_user
+        msg = update.message
+        if not msg or not u:
             return
-    if u.id == ADMIN_ID:
-        return
-    texto = msg.text or msg.caption or ""
-    if str(u.id) not in usuarios:
-        usuarios[str(u.id)] = {"nombre": u.first_name, "username": u.username or "", "expira": "PENDIENTE", "tema": "VIP"}
-    if str(u.id) not in historial_chat:
-        historial_chat[str(u.id)] = []
-    historial_chat[str(u.id)].append("CLIENTE: " + texto)
-    guardar()
-    await actualizar_log_grupo(context, u)
-
-    if contiene(texto, ["ayuda", "ayudame", "duda", "pregunta"]):
-        usuarios[str(u.id)]["tema"] = "AYUDA"
-        guardar()
-        await enviar_cliente(update, u, MENU_AYUDA_LISTO)
-        await avisar_admin_minimo(context, u, texto, "PREGUNTA NO CONTEMPLADA")
-        await actualizar_log_grupo(context, u)
-        return
-
-    if contiene(texto, ["encuentro", "encontrarnos", "vernos", "scort", "escort", "escolt", "videollamada", "video llamada", "videollamadas", "llamada", "cita", "salir contigo", "hotel", "motel"]):
-        await enviar_cliente(update, u, MENU_NO_ENCUENTROS)
-        await actualizar_log_grupo(context, u)
-        return
-
-    if msg.photo:
-        tema = usuarios[str(u.id)].get("tema", "VIP")
-        await enviar_cliente(update, u, MENU_AYUDA_LISTO)
-        if tema == "TANGA":
-            kb = botones_solo_chat(u)
-            aviso = "PAGO TANGA - NO AGREGAR AL VIP\n\n" + texto + "\nID: " + str(u.id)
-            try:
-                await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
-            except:
-                pass
+        if msg.chat.type != "private":
+            return
+        if u.id == ADMIN_ID and u.id in esperando_dias:
+            if msg.text and msg.text.strip().isdigit():
+                esperando_dias.discard(u.id)
+                uid_p = context.bot_data.get("pendiente_uid")
+                if uid_p:
+                    await agregar_usuario(context, uid_p, int(msg.text.strip()), update)
+                    return
+                await msg.reply_text("Sin usuario pendiente.")
+                return
+        if u.id == ADMIN_ID:
+            return
+        texto = (msg.text or msg.caption or "").strip()
+        if str(u.id) not in usuarios:
+            usuarios[str(u.id)] = {"nombre": u.first_name or "Sin nombre", "username": u.username or "", "expira": "PENDIENTE", "tema": "VIP"}
+        if str(u.id) not in historial_chat:
+            historial_chat[str(u.id)] = []
+        if texto:
+            historial_chat[str(u.id)].append("CLIENTE: " + texto)
+        elif msg.photo:
+            historial_chat[str(u.id)].append("CLIENTE: [FOTO COMPROBANTE]")
+        elif msg.video:
+            historial_chat[str(u.id)].append("CLIENTE: [VIDEO]")
         else:
-            kb = botones_vip(u)
-            aviso = "COMPROBANTE RECIBIDO - PAGO VIP / RENOVAR\n\n" + texto + "\nID: " + str(u.id)
-            try:
-                await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
-            except:
-                pass
-        await actualizar_log_grupo(context, u)
-        return
-
-    if contiene(texto, ["ya pag", "ya page", "ya paghe", "pague", "page", "paghe", "comprobante", "deposite", "deposito", "transfer", "ya quedo", "ya te mande", "listo ya"]):
-        tema = usuarios[str(u.id)].get("tema", "VIP")
-        if tema == "TANGA":
-            await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante de tu tanguita para que Mich Ivy te atienda personalmente. 🎀")
-            await avisar_admin_comprobante(context, u, texto, "DICE QUE YA PAGO POR TANGA", es_vip=False)
-        else:
-            await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante para que Mich Ivy te confirme. 🎀\n\n" + MENU_PAGO, es_pago=True)
-            await avisar_admin_comprobante(context, u, texto, "DICE QUE YA PAGO VIP / RENOVAR", es_vip=True)
-        await actualizar_log_grupo(context, u)
-        return
-
-    if contiene(texto, ["remitly", "remitli", "remiti"]):
-        usuarios[str(u.id)]["tema"] = "REMITLY"
+            historial_chat[str(u.id)].append("CLIENTE: [MENSAJE SIN TEXTO]")
         guardar()
-        await enviar_cliente(update, u, MENU_REMITLY_CLIENTE)
-        await avisar_admin_minimo(context, u, texto, "SOLICITA INFORMACION DE PAGO - REMITLY")
-        await actualizar_log_grupo(context, u)
-        return
 
-    if contiene(texto, ["tanga", "tanguita", "tanguitas", "tangas", "tangita", "paquetito", "calzon", "calzones", "ropa interior usada", "usada"]):
-        usuarios[str(u.id)]["tema"] = "TANGA"
-        guardar()
-        await enviar_cliente(update, u, MENU_TANGAS)
-        await actualizar_log_grupo(context, u)
-        return
+        # AYUDA siempre gana, aunque diga tangas, pagar, etc.
+        if contiene(texto, ["ayuda", "ayudame", "duda", "pregunta"]):
+            usuarios[str(u.id)]["tema"] = "AYUDA"
+            guardar()
+            await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+            await avisar_admin_minimo(context, u, texto, "PREGUNTA NO CONTEMPLADA")
+            await actualizar_log_grupo(context, u)
+            return
 
-    if contiene(texto, ["renovar", "renuevo", "renovacion", "volver al vip", "regresar al vip", "volver a entrar"]):
-        usuarios[str(u.id)]["tema"] = "VIP"
-        guardar()
-        await enviar_cliente(update, u, MENU_PAGO, es_pago=True)
-        await avisar_admin_minimo(context, u, texto, "QUIERE RENOVAR")
-        await actualizar_log_grupo(context, u)
-        return
+        if contiene(texto, ["encuentro", "encontrarnos", "vernos", "scort", "escort", "escolt", "videollamada", "video llamada", "videollamadas", "llamada", "cita", "salir contigo", "hotel", "motel"]):
+            await enviar_cliente(update, u, MENU_NO_ENCUENTROS)
+            await actualizar_log_grupo(context, u)
+            return
 
-    if contiene(texto, ["pagar", "pago", "como pago", "metodos de pago", "metodo de pago", "quiero pagar", "me quiero unir", "unirme", "comprar vip", "cuanto cuesta", "cuanto sale", "precio vip"]):
-        usuarios[str(u.id)]["tema"] = "VIP"
-        guardar()
-        await enviar_cliente(update, u, MENU_PAGO, es_pago=True)
-        await actualizar_log_grupo(context, u)
-        return
+        if msg.photo:
+            tema = usuarios[str(u.id)].get("tema", "VIP")
+            await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+            if tema == "TANGA":
+                kb = botones_solo_chat(u)
+                aviso = "PAGO TANGA - NO AGREGAR AL VIP\n\n" + texto + "\nID: " + str(u.id)
+                try:
+                    await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
+                except:
+                    pass
+            else:
+                kb = botones_vip(u)
+                aviso = "COMPROBANTE RECIBIDO - PAGO VIP / RENOVAR\n\n" + texto + "\nID: " + str(u.id)
+                try:
+                    await context.bot.send_photo(ADMIN_ID, msg.photo[-1].file_id, caption=aviso, reply_markup=kb)
+                except:
+                    pass
+            await actualizar_log_grupo(context, u)
+            return
 
-    if contiene(texto, ["vip", "informacion", "info", "contenido", "grupo", "que incluye", "que tiene", "fotos", "videos", "lives", "en vivo", "hola", "buenas"]):
-        await enviar_cliente(update, u, MENU_VIP)
-        await actualizar_log_grupo(context, u)
-        return
+        if contiene(texto, ["ya pag", "ya page", "ya paghe", "pague", "page", "paghe", "comprobante", "deposite", "deposito", "transfer", "ya quedo", "ya te mande", "listo ya"]):
+            tema = usuarios[str(u.id)].get("tema", "VIP")
+            if tema == "TANGA":
+                await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante de tu tanguita para que Mich Ivy te atienda personalmente. 🎀")
+                await avisar_admin_comprobante(context, u, texto, "DICE QUE YA PAGO POR TANGA", es_vip=False)
+            else:
+                await enviar_cliente(update, u, "💕 ¡Listo, amor! 💖\n\nManda aquí mismo la foto de tu comprobante para que Mich Ivy te confirme. 🎀\n\n" + MENU_PAGO, es_pago=True)
+                await avisar_admin_comprobante(context, u, texto, "DICE QUE YA PAGO VIP / RENOVAR", es_vip=True)
+            await actualizar_log_grupo(context, u)
+            return
 
-    if contiene(texto, ["colaboracion", "colaborar", "campana", "campaña", "publicidad", "negocio", "contenido individual", "personalizado"]):
-        usuarios[str(u.id)]["tema"] = "AYUDA"
-        guardar()
-        await enviar_cliente(update, u, MENU_AYUDA_LISTO)
-        await avisar_admin_minimo(context, u, texto, "PREGUNTA NO CONTEMPLADA")
-        await actualizar_log_grupo(context, u)
-        return
+        if contiene(texto, ["remitly", "remitli", "remiti"]):
+            usuarios[str(u.id)]["tema"] = "REMITLY"
+            guardar()
+            await enviar_cliente(update, u, MENU_REMITLY_CLIENTE)
+            await avisar_admin_minimo(context, u, texto, "SOLICITA INFORMACION DE PAGO - REMITLY")
+            await actualizar_log_grupo(context, u)
+            return
 
-    await enviar_cliente(update, u, MENU_AYUDA_GENERAL)
-    await actualizar_log_grupo(context, u)
+        if contiene(texto, ["tanga", "tanguita", "tanguitas", "tangas", "tangita", "paquetito", "calzon", "calzones", "ropa interior usada", "usada"]):
+            usuarios[str(u.id)]["tema"] = "TANGA"
+            guardar()
+            await enviar_cliente(update, u, MENU_TANGAS)
+            await actualizar_log_grupo(context, u)
+            return
+
+        if contiene(texto, ["renovar", "renuevo", "renovacion", "volver al vip", "regresar al vip", "volver a entrar"]):
+            usuarios[str(u.id)]["tema"] = "VIP"
+            guardar()
+            await enviar_cliente(update, u, MENU_PAGO, es_pago=True)
+            await avisar_admin_minimo(context, u, texto, "QUIERE RENOVAR")
+            await actualizar_log_grupo(context, u)
+            return
+
+        if contiene(texto, ["pagar", "pago", "como pago", "metodos de pago", "metodo de pago", "quiero pagar", "me quiero unir", "unirme", "comprar vip", "cuanto cuesta", "cuanto sale", "precio vip"]):
+            usuarios[str(u.id)]["tema"] = "VIP"
+            guardar()
+            await enviar_cliente(update, u, MENU_PAGO, es_pago=True)
+            await actualizar_log_grupo(context, u)
+            return
+
+        if contiene(texto, ["vip", "informacion", "info", "contenido", "grupo", "que incluye", "que tiene", "fotos", "videos", "lives", "en vivo", "hola", "buenas"]):
+            await enviar_cliente(update, u, MENU_VIP)
+            await actualizar_log_grupo(context, u)
+            return
+
+        if contiene(texto, ["colaboracion", "colaborar", "campana", "campaña", "publicidad", "negocio", "contenido individual", "personalizado"]):
+            usuarios[str(u.id)]["tema"] = "AYUDA"
+            guardar()
+            await enviar_cliente(update, u, MENU_AYUDA_LISTO)
+            await avisar_admin_minimo(context, u, texto, "PREGUNTA NO CONTEMPLADA")
+            await actualizar_log_grupo(context, u)
+            return
+
+        await enviar_cliente(update, u, MENU_AYUDA_GENERAL)
+        await actualizar_log_grupo(context, u)
+    except Exception:
+        pass
 
 async def botones(update, context):
-    q = update.callback_query
-    await q.answer()
-    data = q.data
-    if data.startswith("add_30_"):
-        uid = data.replace("add_30_", "")
-        await agregar_usuario(context, uid, 30, q)
-    elif data.startswith("add_custom_"):
-        uid = data.replace("add_custom_", "")
-        context.bot_data["pendiente_uid"] = uid
-        esperando_dias.add(ADMIN_ID)
-        await q.message.reply_text("Cuantos dias le agregas a " + str(uid) + "? Escribe solo el numero.")
-    elif data.startswith("hist_"):
-        uid = data.replace("hist_", "")
-        await q.message.reply_text("Ya está en tu chat personal, busca el mensaje de esta persona, ahí está todo actualizado. ID: " + str(uid))
+    try:
+        q = update.callback_query
+        await q.answer()
+        data = q.data or ""
+        if data.startswith("add_30_"):
+            uid = data.replace("add_30_", "")
+            await agregar_usuario(context, uid, 30, q)
+        elif data.startswith("add_custom_"):
+            uid = data.replace("add_custom_", "")
+            context.bot_data["pendiente_uid"] = uid
+            esperando_dias.add(ADMIN_ID)
+            await q.message.reply_text("Cuantos dias le agregas a " + str(uid) + "? Escribe solo el numero.")
+        elif data.startswith("hist_"):
+            uid = data.replace("hist_", "")
+            await q.message.reply_text("Ya está en tu chat personal, busca el mensaje de esta persona, ahí está todo actualizado. ID: " + str(uid))
+    except Exception:
+        pass
 
 def main():
     cargar()
