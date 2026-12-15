@@ -57,7 +57,11 @@ def contiene(texto_norm, palabras):
 
 TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\nBienvenido a mi espacio más exclusivo. 😈💋\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n🎀 VENTA DE TANGAS USADAS 🎀\n\n🇲🇽 México: $900 MXN\n🇺🇸 USA: $130 USD\n\n📦 ¡Envío incluido!\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
 
-TEXTO_PAGOS_COMPLETO = "💖 ¡MÉTODOS DE PAGO! 💖\n\nElige el método de pago que más te convenga, amor. 💋\n\n━━━━━━━━━━━━━━\n\n🇲🇽 MÉTODOS DE PAGO — MÉXICO\n\n💳 1. TRANSFERENCIA BANCARIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n🔢 CLABE:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + CLABE + "</code>\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu nombre de usuario de Telegram.\n\n💰 Precio Grupo VIP: $200 MXN\n\n📍 2. PAGO EN EFECTIVO — " + TIENDA_NOMBRE + "\n\n💳 Número de tarjeta:\n👆 TOCA EL NÚMERO AZUL PARA COPIAR:\n<code>" + TARJETA + "</code>\n\n💰 Precio Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n🇺🇸 MÉTODOS DE PAGO — USA\n\n💸 1. " + REM_NOMBRE + "\n\n💕 Escribe la palabra " + REM_NOMBRE + " y Mich Ivy te proporcionará personalmente los datos para realizar tu pago.\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas usadas: $130 USD\n\n💳 2. " + PP_NOMBRE + " + COMISIÓN\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n🎀 Tangas usadas: $140 USD\n\n✨ Precios finales con comisión incluida.\n📦 En el caso de las tangas, también incluye el envío.\n\n━━━━━━━━━━━━━━\n\n💌 ¡IMPORTANTE, AMOR!\n\nUna vez realizado tu pago:\n\n1. 💖 Escribe “YA PAGUÉ”.\n2. 📸 Envía una fotografía de tu comprobante de pago aquí mismo.\n3. 🎀 Espera la confirmación para continuar con tu acceso.\n\n💕 ¡Muchas gracias por tu compra y por apoyar mi contenido!\n\n💋 Mich Ivy"
+# MENSAJE 1 - SOLO MEXICO, con CLABE y tarjeta en azul adentro, sin duplicar
+TEXTO_PAGOS_MEXICO = "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\nElige el que más te convenga, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: $200 MXN"
+
+# MENSAJE 2 - SOLO USA + PASOS, sin repetir CLABE ni tarjeta
+TEXTO_PAGOS_USA = "🇺🇸 MÉTODOS DE PAGO - USA\n\n━━━━━━━━━━━━━━\n\n💸 1. " + REM_NOMBRE + "\n\nEscribe la palabra " + REM_NOMBRE + " y Mich Ivy te pasa personalmente los datos.\n\n💰 Grupo VIP: $15 USD\n🎀 Tangas: $130 USD\n\n━━━━━━━━━━━━━━\n\n💳 2. " + PP_NOMBRE + "\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n🎀 Tangas: $140 USD\n\n✨ Precios finales con comisión incluida.\n📦 Tangas con envío incluido.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
 
 TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago y obtener los datos para realizar tu compra.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
 
@@ -91,11 +95,9 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
             print(f"Error enviar: {e}")
 
 async def obtener_username(context, user_id):
-    # 1. Si ya lo tenemos guardado, usarlo
     u = usuarios.get(user_id, {}).get("username")
     if u:
         return u
-    # 2. Si no, preguntarle directo a Telegram por el chat, aqui si viene el @usuario real
     try:
         chat = await context.bot.get_chat(user_id)
         username = getattr(chat, "username", None)
@@ -110,7 +112,6 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
     try:
         username = await obtener_username(context, user_id)
         if username:
-            # ABRIR CHAT POR USUARIO - te lleva a ese chat por su @usuario
             url_chat = f"https://t.me/{username}"
             linea_usuario = f"👤 {nombre} (@{username}) (ID: {user_id})"
         else:
@@ -246,9 +247,9 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         await responder_func(TEXTO_TANGAS_INFO, None)
         return
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
-        await responder_func(TEXTO_PAGOS_COMPLETO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        await responder_func(f"🔵 CLABE para copiar:\n<code>{CLABE}</code>", None, parse_mode=ParseMode.HTML)
-        await responder_func(f"🔵 Tarjeta para copiar:\n<code>{TARJETA}</code>", None, parse_mode=ParseMode.HTML)
+        # AHORA SOLO 2 MENSAJES, SIN DUPLICAR CLABE NI TARJETA
+        await responder_func(TEXTO_PAGOS_MEXICO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         return
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
         usuarios[uid]["ultimo_tema"] = "vip"
