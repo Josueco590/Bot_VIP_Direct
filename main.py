@@ -90,20 +90,37 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         except Exception as e:
             print(f"Error enviar: {e}")
 
+async def obtener_username(context, user_id):
+    # 1. Si ya lo tenemos guardado, usarlo
+    u = usuarios.get(user_id, {}).get("username")
+    if u:
+        return u
+    # 2. Si no, preguntarle directo a Telegram por el chat, aqui si viene el @usuario real
+    try:
+        chat = await context.bot.get_chat(user_id)
+        username = getattr(chat, "username", None)
+        if username:
+            usuarios.setdefault(user_id, {})["username"] = username
+            return username
+    except Exception as e:
+        print(f"No se pudo obtener username de {user_id}: {e}")
+    return None
+
 async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None):
     try:
-        username = usuarios.get(user_id, {}).get("username")
+        username = await obtener_username(context, user_id)
         if username:
+            # ABRIR CHAT POR USUARIO - te lleva a ese chat por su @usuario
             url_chat = f"https://t.me/{username}"
-            nota_chat = "Si tiene @usuario, ABRIR CHAT abre directo su chat. Si no tiene @usuario, en iPhone abre su perfil por límite de Telegram, mejor usa RESPONDER aquí mismo."
+            linea_usuario = f"👤 {nombre} (@{username}) (ID: {user_id})"
         else:
             url_chat = f"tg://openmessage?user_id={user_id}"
-            nota_chat = "Este cliente NO tiene @usuario. En iPhone el botón te puede abrir su perfil. Para hablarle directo, dale RESPONDER a este mensaje y escribe, el bot se lo manda."
+            linea_usuario = f"👤 {nombre} (ID: {user_id})"
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)]])
-        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n👤 {nombre} (ID: {user_id})\n💬 {texto_cliente}\n\n↩️ Para contestarle SIN abrir su chat: deja apretado este mensaje > Responder > escribe. El bot se lo manda a él.", kb)
+        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}", kb)
         if photo_file_id:
             try:
-                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}\n\n↩️ Dale Responder a este mensaje para contestarle.", reply_markup=kb)
+                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}", reply_markup=kb)
             except Exception as e:
                 print(f"Error enviar foto comprobante: {e}")
     except Exception as e:
@@ -116,7 +133,8 @@ async def start(update, context):
     user = msg.from_user
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["nombre"] = user.first_name
-    usuarios[user.id]["username"] = getattr(user, "username", None)
+    if getattr(user, "username", None):
+        usuarios[user.id]["username"] = user.username
     await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, None)
 
 async def botones(update, context):
@@ -191,20 +209,6 @@ async def cmd_aprobar(update, context):
     except Exception:
         await update.message.reply_text("Uso: /aprobar ID")
 
-async def cmd_responder(update, context):
-    if not update.message or update.message.from_user.id != ADMIN_ID:
-        return
-    try:
-        target = int(context.args[0])
-        texto = " ".join(context.args[1:])
-        if not texto:
-            await update.message.reply_text("Uso: /responder ID mensaje")
-            return
-        await enviar_seguro(context.bot, target, texto, None)
-        await update.message.reply_text(f"✅ Enviado a {target}")
-    except Exception:
-        await update.message.reply_text("Uso: /responder ID mensaje\nEjemplo: /responder 8864303511 Hola amor, ya te agrego")
-
 async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, responder_func, es_sticker=False, photo_file_id=None):
     texto_norm = normalizar(texto)
     usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "ultimo_tema": "vip"})
@@ -262,31 +266,11 @@ async def recibir_mensaje(update, context):
     if not msg or getattr(msg.chat, "type", "") != "private":
         return
     user = msg.from_user
-    # ADMIN RESPONDE AL BOT: si le das Responder al aviso del bot, se lo manda al cliente
-    if user and user.id == ADMIN_ID:
-        reply = getattr(msg, "reply_to_message", None)
-        texto_admin = (getattr(msg, "text", "") or getattr(msg, "caption", "") or "").strip()
-        # Si es respuesta a un aviso del bot, saca el ID del texto del aviso
-        if reply and reply.text:
-            m = re.search(r"\(ID:\s*(\d+)\)", reply.text or "")
-            if m:
-                target = int(m.group(1))
-                fotos_admin = getattr(msg, "photo", None)
-                if fotos_admin:
-                    try:
-                        await context.bot.send_photo(chat_id=target, photo=fotos_admin[-1].file_id, caption=texto_admin if texto_admin else None)
-                    except Exception:
-                        await enviar_seguro(context.bot, target, texto_admin, None)
-                else:
-                    await enviar_seguro(context.bot, target, texto_admin, None)
-                await msg.reply_text(f"✅ Enviado a {target}")
-                return
-        # Si no es respuesta, no hacer nada, para no romper tus comandos
-        return
-    if not user:
+    if not user or user.id == ADMIN_ID:
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
-    usuarios[user.id]["username"] = getattr(user, "username", None)
+    if getattr(user, "username", None):
+        usuarios[user.id]["username"] = user.username
     texto = (getattr(msg, "text", "") or getattr(msg, "caption", "") or "").strip()
     es_sticker = bool(getattr(msg, "sticker", None))
     if es_sticker:
@@ -317,7 +301,8 @@ async def recibir_business(update, context):
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     usuarios[user.id]["bc_id"] = bc_id
     usuarios[user.id]["nombre"] = user.first_name
-    usuarios[user.id]["username"] = getattr(user, "username", None)
+    if getattr(user, "username", None):
+        usuarios[user.id]["username"] = user.username
     texto = (getattr(bm, "text", "") or getattr(bm, "caption", "") or "").strip()
     es_sticker = bool(getattr(bm, "sticker", None))
     if es_sticker:
@@ -356,7 +341,6 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("agregar", cmd_agregar))
     app.add_handler(CommandHandler("aprobar", cmd_aprobar))
-    app.add_handler(CommandHandler("responder", cmd_responder))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     print("Bot VIP Directo - Live")
