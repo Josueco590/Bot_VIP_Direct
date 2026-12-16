@@ -29,8 +29,6 @@ def run_web():
 
 usuarios = {}
 vip_activos = {}
-# AQUÍ SE GUARDA A QUIÉN LE VAS A PONER DÍAS PERSONALIZADOS
-# Ejemplo: admin_esperando_dias = 8864303511 -> el bot espera que escribas solo el número, ej: 6 o 20
 admin_esperando_dias = {}
 
 CLABE = "014470140190434923"
@@ -216,7 +214,6 @@ async def cmd_link(update, context):
     await avisar_admin(context, user.id, user.first_name, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", "usuario: /link - Se le venció su enlace sin usarlo.", es_link=True)
     await msg.reply_text(TEXTO_LINK_CLIENTE)
 
-# BOTONES - SIN DÍAS FIJOS
 async def botones(update, context):
     q = update.callback_query
     if not q:
@@ -238,16 +235,15 @@ async def botones(update, context):
         except Exception as e:
             await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error reenviar: {e}")
         return
-    # AGREGAR OTROS DÍAS - NO muestra botones de días, pregunta el número
     if data.startswith("agregar_dias_"):
         try:
             target = int(data[len("agregar_dias_"):])
         except Exception:
             return
-        # Guardar a quién le vas a poner días personalizados
         admin_esperando_dias["target"] = target
         admin_esperando_dias["chat"] = q.message.chat_id
-        await enviar_seguro(context.bot, q.message.chat_id, f"📅 ¿Por cuántos días quieres agregar a {target}?\n\n✍️ Escríbeme SOLO el número, por ejemplo:\n6\n20\n4\n11\n\nLo que tú quieras, no hay días fijos.\n\n❌ Si te equivocaste escribe CANCELAR", None)
+        # TU TEXTO EXACTO - SOLO CAMBIA EL ID
+        await enviar_seguro(context.bot, q.message.chat_id, f"📅 ¿Por cuántos días quieres agregar a {target}?\n\n✍️ Escríbeme SOLO el número:\n\n❌ Si te equivocaste escribe CANCELAR", None)
         return
     if data.startswith("agregar_1mes_"):
         try:
@@ -412,12 +408,12 @@ async def cmd_agregar(update, context):
     try:
         target = int(args[0])
         dias = int(args[1])
-        if dias <= 0:
-            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 6")
+        if dias <= 0 or dias > 365:
+            await update.message.reply_text("Los días deben ser entre 1 y 365. Ejemplo: /agregar 123456 6")
             return
         await agregar_vip(context, target, dias, None)
     except Exception:
-        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 6\nEjemplo: /agregar 8864303511 20\nO usa el botón AGREGAR OTROS DÍAS y escribe solo el número.")
+        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 6\nEjemplo: /agregar 8864303511 20")
 
 async def cmd_quitar(update, context):
     if not update.message:
@@ -525,44 +521,72 @@ async def recibir_mensaje(update, context):
     if not msg or getattr(msg.chat, "type", "") != "private":
         return
     user = msg.from_user
-    # ADMIN - DÍAS PERSONALIZADOS: si le picaste a OTROS DÍAS, el bot está esperando solo el número
+    # ADMIN - DÍAS PERSONALIZADOS + CANCELAR
     if user and user.id == ADMIN_ID:
-        texto_admin = (getattr(msg, "text", "") or "").strip()
-        texto_admin_norm = normalizar(texto_admin)
-        # Cancelar espera de días
-        if texto_admin_norm == "cancelar" and admin_esperando_dias.get("target"):
-            admin_esperando_dias.clear()
-            await msg.reply_text("❌ Cancelado. No se agregó a nadie.")
+        texto_admin_raw = (getattr(msg, "text", "") or "").strip()
+        texto_admin_norm = normalizar(texto_admin_raw)
+        # 1) CANCELAR GANA SIEMPRE - se revisa ANTES que el número, aunque antes te hayas equivocado
+        if texto_admin_norm == "cancelar":
+            if admin_esperando_dias.get("target"):
+                admin_esperando_dias.clear()
+                await msg.reply_text("❌ Cancelado. No se agregó a nadie.")
+            else:
+                # Si no estaba esperando nada, también lo dejamos claro para que no se quede pegado
+                await msg.reply_text("❌ Cancelado. No había nadie esperando días.")
             return
-        # Si está esperando días y escribes solo un número, ese es el día que tú quieras: 6, 20, 4, 11, lo que sea
-        if admin_esperando_dias.get("target") and texto_admin.strip().isdigit():
-            target = admin_esperando_dias.pop("target")
-            admin_esperando_dias.pop("chat", None)
-            dias = int(texto_admin.strip())
-            if dias <= 0 or dias > 365:
-                await msg.reply_text("Escribe un número entre 1 y 365. Ejemplo: 6")
-                admin_esperando_dias["target"] = target
+        # 2) Si le respondiste al mensaje del bot con el número, sacar el ID de ese mensaje
+        # Esto es lo que evita que se atore si Render tiene 2 copias o se reinicia
+        target_por_respuesta = None
+        reply_msg = getattr(msg, "reply_to_message", None)
+        if reply_msg:
+            texto_reply = getattr(reply_msg, "text", "") or getattr(reply_msg, "caption", "") or ""
+            m = re.search(r"agregar a\s*(\d+)", texto_reply)
+            if m:
+                try:
+                    target_por_respuesta = int(m.group(1))
+                except Exception:
+                    target_por_respuesta = None
+        # 3) ¿Está esperando días? Ya sea por memoria o porque respondiste al mensaje
+        target_esperando = admin_esperando_dias.get("target") or target_por_respuesta
+        if target_esperando:
+            # ¿Es solo un número? Ej: 6, 20, 1
+            if texto_admin_raw.strip().isdigit():
+                dias = int(texto_admin_raw.strip())
+                # Número incorrecto: 0 o más de 365 -> NO agrega, SIGUE esperando
+                if dias <= 0 or dias > 365:
+                    await msg.reply_text(f"⚠️ Ese número no es válido.\n\nEscríbeme SOLO un número entre 1 y 365, por ejemplo 6 o 20.\n\nO escribe CANCELAR si te equivocaste.")
+                    # No se borra el target, sigues pudiendo corregir o cancelar
+                    if not admin_esperando_dias.get("target"):
+                        admin_esperando_dias["target"] = target_esperando
+                    return
+                # Número correcto -> agregar y limpiar espera
+                admin_esperando_dias.clear()
+                await agregar_vip(context, target_esperando, dias, None)
                 return
-            await agregar_vip(context, target, dias, None)
-            return
-        # Si está esperando días pero escribiste otra cosa, recuérdale que escriba solo el número
-        if admin_esperando_dias.get("target"):
-            await msg.reply_text(f"Estoy esperando los días para {admin_esperando_dias.get('target')}.\nEscríbeme SOLO el número, por ejemplo 6 o 20.\nPara cancelar escribe CANCELAR")
-            return
-        # Respaldo /agregar como texto
-        if texto_admin.lower().startswith("/agregar"):
-            partes = texto_admin.split()
+            else:
+                # No es número ni CANCELAR -> número incorrecto, SIGUE esperando
+                # Ej: seis, hola, 6 días, 6.5, -5
+                await msg.reply_text(f"⚠️ Ese número no es válido.\n\nEscríbeme SOLO el número, por ejemplo 6 o 20, sin letras ni puntos.\n\nPara {target_esperando} sigo esperando.\n\nO escribe CANCELAR si te equivocaste.")
+                if not admin_esperando_dias.get("target"):
+                    admin_esperando_dias["target"] = target_esperando
+                return
+        # 4) Respaldo /agregar como texto
+        if texto_admin_raw.lower().startswith("/agregar"):
+            partes = texto_admin_raw.split()
             try:
                 target = int(partes[1])
                 dias = int(partes[2])
+                if dias <= 0 or dias > 365:
+                    await msg.reply_text("Los días deben ser entre 1 y 365. Ejemplo: /agregar 8864303511 6")
+                    return
                 await agregar_vip(context, target, dias, None)
                 return
             except Exception:
                 await msg.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 8864303511 6")
                 return
-        if texto_admin.lower().startswith("/quitar"):
+        if texto_admin_raw.lower().startswith("/quitar"):
             try:
-                target = int(texto_admin.split()[1])
+                target = int(texto_admin_raw.split()[1])
                 await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
                 await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
                 vip_activos.pop(target, None)
@@ -570,6 +594,10 @@ async def recibir_mensaje(update, context):
                 return
             except Exception:
                 pass
+        # Si el admin manda un número solo pero NO estaba esperando nada, no agregar a lo loco
+        if texto_admin_raw.strip().isdigit():
+            await msg.reply_text("No estoy esperando días para nadie.\nPícale primero a AGREGAR OTROS DÍAS en el comprobante y luego escríbeme el número.\nO escribe CANCELAR si te equivocaste.")
+            return
         return
     if not user:
         return
