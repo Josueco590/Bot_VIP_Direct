@@ -2,7 +2,7 @@ import os
 import threading
 import unicodedata
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time as dt_time
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
@@ -30,6 +30,8 @@ def run_web():
     app_web.run(host="0.0.0.0", port=port)
 
 usuarios = {}
+# SOLO LOS QUE EL BOT AGREGUE DESDE AHORA. LOS QUE YA ESTAN NO SE TOCAN.
+# Empieza vacio a proposito. Si reinicias Render se vacia, por eso existe la revision de respaldo.
 vip_activos = {}
 
 CLABE = "014470140190434923"
@@ -39,6 +41,11 @@ BANCO_NOMBRE = "Sant" + "ander"
 TIENDA_NOMBRE = "OX" + "XO"
 REM_NOMBRE = "Rem" + "itly"
 PP_NOMBRE = "Pay" + "Pal"
+
+MESES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
+
+def formatear_fecha(fecha):
+    return f"{fecha.day} {MESES_ES[fecha.month-1]} {fecha.year}"
 
 def normalizar(s):
     if not s:
@@ -55,15 +62,13 @@ def contiene(texto_norm, palabras):
             return True
     return False
 
-# SOLO VIP - SIN TANGAS EN INFO NI EN PAGOS
-TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\nBienvenido a mi espacio más exclusivo. 😈💋\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
+# TEXTO NUEVO EXACTO COMO LO PEDISTE
+TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n💋 ¡Te espero en mi VIP! 💕"
 
-# SOLO VIP - SIN PRECIOS DE TANGAS
 TEXTO_PAGOS_MEXICO = "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\nSolo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: $200 MXN"
 
 TEXTO_PAGOS_USA = "🇺🇸 MÉTODOS DE PAGO - USA\n\nSolo para Grupo VIP.\n\n━━━━━━━━━━━━━━\n\n💸 1. " + REM_NOMBRE + "\n\nEscribe la palabra " + REM_NOMBRE + " y Mich Ivy te pasa personalmente los datos.\n\n💰 Grupo VIP: $15 USD\n\n━━━━━━━━━━━━━━\n\n💳 2. " + PP_NOMBRE + "\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n\n✨ Precios finales con comisión incluida.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
 
-# MENU SIN TANGAS - SOLO VIP / PAGAR / AYUDA
 TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago del Grupo VIP y obtener los datos para realizar tu compra.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
 
 TEXTO_AYUDA_LISTO = "💕 ¡Listo, amor! 💖\n\nMich Ivy ya fue notificada de tu pregunta y te responderá personalmente en cuanto esté disponible. 🎀\n\n✨ Gracias por tu paciencia y por esperar un poquito.\n\n💋 ¡En breve estaremos contigo!"
@@ -72,18 +77,14 @@ TEXTO_ENCUENTROS = "💕 ¡Hola, amor! 💖\n\nGracias por tu interés, pero qui
 
 TEXTO_REMITLY_INFO = "💕 ¡Perfecto, amor! 💖\n\nMich Ivy ya recibió tu solicitud. 🎀\n\n💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de " + REM_NOMBRE + ".\n\n✨ ¡Gracias por tu paciencia! 💋"
 
-# TANGAS SE DIFERENCIA: NO ES VIP, LO VE MICH PERSONAL, NO SE AGREGA POR BOT
 TEXTO_TANGAS_INFO = "🎀 ¡Claro que sí, amor! 💕\n\nLo de las tanguitas lo ve Mich Ivy personalmente, no es por el Grupo VIP.\n\n💌 Escríbele a Mich con tu pregunta y ella te atiende, te muestra las disponibles y te pasa los datos de envío.\n\n✨ Si lo que quieres es entrar al Grupo VIP, escribe “PAGAR” y te mando los métodos de pago del VIP."
 
 TEXTO_COMPROBANTE_RECIBIDO = "💕 ¡Comprobante recibido, amor! 💖\n\nTu pago ha sido recibido correctamente. 🎀\n\n✨ En breve, Mich Ivy te agregará personalmente al Grupo VIP para que puedas disfrutar de todo el contenido exclusivo. 😈💋\n\n¡Gracias por tu compra! 💕"
 
 TEXTO_COMPROBANTE_TANGA = "💕 ¡Comprobante recibido, amor! 💖\n\nMich Ivy ya lo recibió. 🎀\n\n✨ Ella te va a atender personalmente para lo de tu pedido, no es por el Grupo VIP.\n\n¡Gracias, amor! 💋"
 
-def menu_principal():
-    return None
-
-def menu_pagos(tipo):
-    return None
+# MENSAJE DE VENCIDO EXACTO COMO LO PEDISTE
+TEXTO_VENCIDO = "¡Holiii, amor! 💕\n\nTu suscripción VIP ha vencido. 🥺\n\n¿Te gustaría volver a disfrutar de mi contenido exclusivo? 💋\n\n👉 Escribe “RENOVAR” y vuelve a entrar a mi Grupo VIP. 🎀"
 
 async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwargs):
     bc_id = usuarios.get(chat_id, {}).get("bc_id")
@@ -112,22 +113,49 @@ async def obtener_username(context, user_id):
         print(f"No se pudo obtener username de {user_id}: {e}")
     return None
 
-async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None):
+# 1 SOLO MENSAJE AL ADMIN. BOTONES SOLO SI ES VIP.
+async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None, es_vip_pago=False):
     try:
         username = await obtener_username(context, user_id)
         if username:
+            # SI TIENE @ -> ABRIR CHAT DIRECTO, es el de preferencia
             url_chat = f"https://t.me/{username}"
             linea_usuario = f"👤 {nombre} (@{username}) (ID: {user_id})"
+            boton_chat = InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)
         else:
-            url_chat = f"tg://openmessage?user_id={user_id}"
+            # SI NO TIENE @ -> VER PERFIL, no abre chat directo porque Telegram no lo permite, pero si te lleva a su perfil
+            url_perfil = f"tg://user?id={user_id}"
             linea_usuario = f"👤 {nombre} (ID: {user_id})"
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)]])
-        await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}", kb)
-        if photo_file_id:
-            try:
-                await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=f"📸 Comprobante de {nombre} (ID: {user_id})\n{motivo}", reply_markup=kb)
-            except Exception as e:
-                print(f"Error enviar foto comprobante: {e}")
+            boton_chat = InlineKeyboardButton("👤 VER PERFIL", url=url_perfil)
+
+        if es_vip_pago:
+            kb = InlineKeyboardMarkup([
+                [boton_chat],
+                [InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")],
+                [InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{user_id}")]
+            ])
+            texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
+            # Si hay foto: SOLO se manda la foto con todo + botones. No se manda mensaje de texto aparte. Asi no hay mensaje de arriba inutil.
+            if photo_file_id:
+                try:
+                    await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=texto_final, reply_markup=kb)
+                    return
+                except Exception as e:
+                    print(f"Error enviar foto VIP: {e}")
+                    # Si falla la foto con botones, manda solo texto con botones, no duplicar
+                    await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
+                    return
+            await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
+        else:
+            # NO VIP: SIN BOTONES. AYUDA / REMITLY / TANGA solo texto, para no confundir con VIP.
+            texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
+            if photo_file_id:
+                try:
+                    await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=texto_final)
+                    return
+                except Exception as e:
+                    print(f"Error enviar foto no-VIP: {e}")
+            await enviar_seguro(context.bot, ADMIN_ID, texto_final, None)
     except Exception as e:
         print(f"Error avisar admin: {e}")
 
@@ -156,7 +184,7 @@ async def botones(update, context):
             if parts[1] == "1mes":
                 await agregar_vip(context, target, 30, q, None)
             else:
-                await enviar_seguro(context.bot, ADMIN_ID, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 7\nEjemplo: /agregar {target} 15")
+                await enviar_seguro(context.bot, ADMIN_ID, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 7\nEjemplo: /agregar {target} 15\nEjemplo: /agregar {target} 3")
         except Exception as e:
             print(e)
         return
@@ -171,24 +199,26 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         except Exception:
             pass
     fin = datetime.now() + timedelta(days=dias)
-    # LINK BLINDADO: 1 solo uso + vence en 24 horas
+    fecha_texto = formatear_fecha(fin)
     try:
         link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"VIP {target_id} {dias}d")
         texto_link = link_obj.invite_link
-        vip_activos[target_id] = {"fin": fin, "link": texto_link}
+        vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias}
     except Exception as e:
         print(f"Error link: {e}")
         texto_link = "No se pudo crear el link, agrégalo manual desde el canal."
-        vip_activos[target_id] = {"fin": fin, "link": None}
-    await enviar_seguro(context.bot, target_id, f"🎉 ¡Listo, amor! Ya eres VIP 🎉\n\nTe agregué por {dias} días 💜\n\nEntra aquí, solo tienes 24 horas para usarlo y es de 1 solo uso:\n{texto_link}\n\nSi se te vence, escribe RENOVAR.", None, disable_web_page_preview=True)
+        vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
+    # Mensaje al cliente con fecha exacta que termina
+    await enviar_seguro(context.bot, target_id, f"🎉 ¡Listo, amor! Ya eres VIP 🎉\n\nTe agregué por {dias} días 💜\nTu VIP termina el {fecha_texto}\n\nEntra aquí, solo lo puedes usar 1 sola vez y tienes 24 horas para usarlo:\n{texto_link}\n\nSi se te vence, escribe RENOVAR.", None, disable_web_page_preview=True)
+    # Confirmacion al admin con "acceso enviado" como pediste
     if query:
         try:
-            await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\nLink de 1 uso y 24h enviado al cliente.")
+            await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado")
         except Exception:
             pass
+    # Programar alarma exacta de vencimiento
     try:
         if getattr(context, "job_queue", None):
-            # Cancela job viejo si habia
             try:
                 jobs = context.job_queue.get_jobs_by_name(f"exp_{target_id}")
                 for j in jobs:
@@ -199,23 +229,51 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
     except Exception as e:
         print(e)
 
-async def expirar_vip(context):
-    target_id = context.job.data
-    link_viejo = vip_activos.get(target_id, {}).get("link")
+async def hacer_vencimiento(context_bot, target_id):
+    # Funcion comun para alarma exacta y para revision de las 12 de la noche
+    datos = vip_activos.get(target_id)
+    if not datos:
+        return
+    link_viejo = datos.get("link")
     try:
-        # 1. Revocar el link para que no vuelva a entrar con el mismo
         if link_viejo:
             try:
-                await context.bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=link_viejo)
+                await context_bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=link_viejo)
             except Exception as e:
                 print(f"No se pudo revocar link: {e}")
-        # 2. Sacar y desbanear para poder re-agregar cuando pague de nuevo
-        await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
-        await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
-        await enviar_seguro(context.bot, target_id, "💜 Holi amor, tu VIP ya se venció. Si quieres seguir, escribe RENOVAR 🔄")
+        # Sacar y desbanear para poder re-agregar cuando pague de nuevo
+        try:
+            await context_bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
+        except Exception as e:
+            print(f"Ban ya estaba fuera o error: {e}")
+        try:
+            await context_bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
+        except Exception as e:
+            print(f"Unban error: {e}")
+        # Mensaje exacto de vencido que pediste
+        await enviar_seguro(context_bot, target_id, TEXTO_VENCIDO, None)
+        # Aviso al admin, sin botones porque ya vencio
+        await enviar_seguro(context_bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
     except Exception as e:
-        print(f"Error expirar: {e}")
+        print(f"Error vencimiento: {e}")
+
+async def expirar_vip(context):
+    target_id = context.job.data
+    await hacer_vencimiento(context.bot, target_id)
+
+async def revision_diaria(context):
+    # Respaldo 12 de la noche: solo revisa a los que el bot agrego. A los que ya estaban NO los toca porque no estan en vip_activos.
+    ahora = datetime.now()
+    vencidos = []
+    for uid, datos in list(vip_activos.items()):
+        try:
+            if ahora >= datos.get("fin"):
+                vencidos.append(uid)
+        except Exception:
+            pass
+    for uid in vencidos:
+        await hacer_vencimiento(context.bot, uid)
 
 async def cmd_agregar(update, context):
     if not update.message or update.message.from_user.id != ADMIN_ID:
@@ -223,10 +281,15 @@ async def cmd_agregar(update, context):
     try:
         target = int(context.args[0])
         dias = int(context.args[1])
+        if dias <= 0:
+            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 7")
+            return
         await agregar_vip(context, target, dias, None)
-        await update.message.reply_text(f"✅ Agregado {target} por {dias} días. Link de 1 uso y 24h.")
+        fin = vip_activos.get(target, {}).get("fin")
+        fecha_texto = formatear_fecha(fin) if fin else ""
+        await update.message.reply_text(f"✅ Agregado {target} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado")
     except Exception:
-        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 7")
+        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 7\nEjemplo: /agregar 123456 15")
 
 async def cmd_quitar(update, context):
     if not update.message or update.message.from_user.id != ADMIN_ID:
@@ -273,7 +336,7 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
     # AYUDA GANA SIEMPRE
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
-        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", photo_file_id=photo_file_id)
+        await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=False)
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
     # COMPROBANTE - DIFERENCIA VIP VS TANGA
@@ -282,31 +345,27 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         estado = usuarios[uid].get("estado", "")
         es_tanga = ("tanga" in estado or ultimo == "tanga")
         if es_tanga:
-            # TANGA: NO ES VIP, NO SE AGREGA, NO SE USA /aprobar
-            await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE - TANGA - NO ES VIP, NO AGREGAR", f"usuario: {texto} - Es de tanga, NO usar /aprobar, lo ve Mich personal", photo_file_id=photo_file_id)
+            await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE - TANGA - NO ES VIP, NO AGREGAR", f"usuario: {texto} - Es de tanga, NO usar /aprobar, lo ve Mich personal", photo_file_id=photo_file_id, es_vip_pago=False)
             await responder_func(TEXTO_COMPROBANTE_TANGA, None)
             return
         else:
-            # VIP: SI SE AGREGA CON /aprobar
-            await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE / YA PAGUÉ - VIP", f"usuario: {texto} - Es VIP. Para agregar usa: /aprobar {uid}", photo_file_id=photo_file_id)
+            await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE / YA PAGUÉ - VIP", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=True)
             await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
             return
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
-        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE + " - VIP", f"usuario: {texto} - Quiere el método de pago VIP de {REM_NOMBRE}, entra al chat a enviarle los datos", photo_file_id=photo_file_id)
+        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE + " - VIP", f"usuario: {texto} - Quiere el método de pago VIP de {REM_NOMBRE}, entra al chat a enviarle los datos", photo_file_id=photo_file_id, es_vip_pago=False)
         await responder_func(TEXTO_REMITLY_INFO, None)
         return
     if contiene(texto_norm, ["encuentro", "vernos", "ver nos", "salir", "cita", "hotel", "motel", "en persona", "videollamada", "video llamada", "videollamadas", "escort", "scort", "servicio", "sexo en vivo", "llamada"]):
         await responder_func(TEXTO_ENCUENTROS, None)
         return
-    # TANGAS: se marca como tanga para diferenciar, pero NO se manda pago VIP
     if contiene(texto_norm, ["tanga", "tangas", "panty", "panties", "pantis", "calzon", "ropa interior", "usada", "usadas"]):
         usuarios[uid]["ultimo_tema"] = "tanga"
         usuarios[uid]["estado"] = "tanga"
         await responder_func(TEXTO_TANGAS_INFO, None)
         return
     if contiene(texto_norm, ["pagar", "pagr", "pagoo", "pago", "como pago", "quiero pagar", "quiero pagr", "comprar", "compro", "quiero comprar", "donde pago", "metodos de pago", "metodo de pago", "formas de pago", "como le hago para pagar"]):
-        # Si venia de tanga, NO mandar pago VIP, mandar info de tanga
         if usuarios[uid].get("ultimo_tema") == "tanga" or usuarios[uid].get("estado") == "tanga":
             await responder_func(TEXTO_TANGAS_INFO, None)
             return
@@ -409,6 +468,12 @@ def main():
     app.add_handler(CommandHandler("aprobar", cmd_aprobar))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
+    # Revision de respaldo 12 de la noche Mexico = 06:00 UTC
+    try:
+        if getattr(app, "job_queue", None):
+            app.job_queue.run_daily(revision_diaria, time=dt_time(hour=6, minute=0, second=0), name="revision_diaria")
+    except Exception as e:
+        print(f"No se pudo programar revision diaria: {e}")
     print("Bot VIP Directo - Live")
     app.run_polling(allowed_updates=["message", "business_message", "business_connection", "edited_business_message", "callback_query"])
 
