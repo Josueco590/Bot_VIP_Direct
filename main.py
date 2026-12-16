@@ -30,8 +30,6 @@ def run_web():
     app_web.run(host="0.0.0.0", port=port)
 
 usuarios = {}
-# SOLO LOS QUE EL BOT AGREGUE DESDE AHORA. LOS QUE YA ESTAN NO SE TOCAN.
-# Empieza vacio a proposito. Si reinicias Render se vacia, por eso existe la revision de respaldo.
 vip_activos = {}
 
 CLABE = "014470140190434923"
@@ -62,7 +60,6 @@ def contiene(texto_norm, palabras):
             return True
     return False
 
-# TEXTO NUEVO EXACTO COMO LO PEDISTE
 TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n💋 ¡Te espero en mi VIP! 💕"
 
 TEXTO_PAGOS_MEXICO = "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\nSolo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: $200 MXN"
@@ -83,7 +80,6 @@ TEXTO_COMPROBANTE_RECIBIDO = "💕 ¡Comprobante recibido, amor! 💖\n\nTu pago
 
 TEXTO_COMPROBANTE_TANGA = "💕 ¡Comprobante recibido, amor! 💖\n\nMich Ivy ya lo recibió. 🎀\n\n✨ Ella te va a atender personalmente para lo de tu pedido, no es por el Grupo VIP.\n\n¡Gracias, amor! 💋"
 
-# MENSAJE DE VENCIDO EXACTO COMO LO PEDISTE
 TEXTO_VENCIDO = "¡Holiii, amor! 💕\n\nTu suscripción VIP ha vencido. 🥺\n\n¿Te gustaría volver a disfrutar de mi contenido exclusivo? 💋\n\n👉 Escribe “RENOVAR” y vuelve a entrar a mi Grupo VIP. 🎀"
 
 async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwargs):
@@ -113,21 +109,17 @@ async def obtener_username(context, user_id):
         print(f"No se pudo obtener username de {user_id}: {e}")
     return None
 
-# 1 SOLO MENSAJE AL ADMIN. BOTONES SOLO SI ES VIP.
 async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None, es_vip_pago=False):
     try:
         username = await obtener_username(context, user_id)
         if username:
-            # SI TIENE @ -> ABRIR CHAT DIRECTO, es el de preferencia
             url_chat = f"https://t.me/{username}"
             linea_usuario = f"👤 {nombre} (@{username}) (ID: {user_id})"
             boton_chat = InlineKeyboardButton("💬 ABRIR CHAT", url=url_chat)
         else:
-            # SI NO TIENE @ -> VER PERFIL, no abre chat directo porque Telegram no lo permite, pero si te lleva a su perfil
             url_perfil = f"tg://user?id={user_id}"
             linea_usuario = f"👤 {nombre} (ID: {user_id})"
             boton_chat = InlineKeyboardButton("👤 VER PERFIL", url=url_perfil)
-
         if es_vip_pago:
             kb = InlineKeyboardMarkup([
                 [boton_chat],
@@ -135,19 +127,16 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
                 [InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{user_id}")]
             ])
             texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
-            # Si hay foto: SOLO se manda la foto con todo + botones. No se manda mensaje de texto aparte. Asi no hay mensaje de arriba inutil.
             if photo_file_id:
                 try:
                     await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=texto_final, reply_markup=kb)
                     return
                 except Exception as e:
                     print(f"Error enviar foto VIP: {e}")
-                    # Si falla la foto con botones, manda solo texto con botones, no duplicar
                     await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
                     return
             await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
         else:
-            # NO VIP: SIN BOTONES. AYUDA / REMITLY / TANGA solo texto, para no confundir con VIP.
             texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
             if photo_file_id:
                 try:
@@ -170,28 +159,51 @@ async def start(update, context):
         usuarios[user.id]["username"] = user.username
     await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, None)
 
+# CORREGIDO: AHORA SIEMPRE CONFIRMA CON MENSAJE NUEVO, NO SOLO EDITANDO LA FOTO
 async def botones(update, context):
     q = update.callback_query
-    try:
-        await q.answer()
-    except Exception:
-        pass
-    data = q.data or ""
-    if data.startswith("agregar_"):
-        parts = data.split("_")
-        try:
-            target = int(parts[2])
-            if parts[1] == "1mes":
-                await agregar_vip(context, target, 30, q, None)
-            else:
-                await enviar_seguro(context.bot, ADMIN_ID, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 7\nEjemplo: /agregar {target} 15\nEjemplo: /agregar {target} 3")
-        except Exception as e:
-            print(e)
+    if not q:
         return
+    # Responder el callback SIEMPRE, aunque ya haya pasado tiempo, para que Telegram no lo deje como "cargando"
+    try:
+        await q.answer("Procesando...", show_alert=False)
+    except Exception as e:
+        print(f"answer callback fallo (normal si ya paso tiempo): {e}")
+    data = q.data or ""
+    print(f"CALLBACK RECIBIDO: {data} de {q.from_user.id}")
+    # Solo el admin puede agregar
+    if q.from_user.id != ADMIN_ID:
+        try:
+            await q.answer("Solo Mich puede agregar.", show_alert=True)
+        except Exception:
+            pass
+        return
+    if not data.startswith("agregar_"):
+        return
+    # Parseo seguro: agregar_1mes_8864303511 / agregar_dias_8864303511
+    try:
+        # Quita "agregar_" y separa lo que queda
+        resto = data[len("agregar_"):]
+        # resto = "1mes_886..." o "dias_886..."
+        if resto.startswith("1mes_"):
+            target = int(resto[len("1mes_"):])
+            await agregar_vip(context, target, 30, q, None)
+        elif resto.startswith("dias_"):
+            target = int(resto[len("dias_"):])
+            # Este si es mensaje nuevo, no depende de editar la foto
+            await enviar_seguro(context.bot, ADMIN_ID, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 7\nEjemplo: /agregar {target} 15\nEjemplo: /agregar {target} 3")
+            try:
+                await q.answer("Escribe /agregar ID DIAS", show_alert=False)
+            except Exception:
+                pass
+        else:
+            await enviar_seguro(context.bot, ADMIN_ID, f"Callback desconocido: {data}")
+    except Exception as e:
+        print(f"Error en botones: {e}")
+        await enviar_seguro(context.bot, ADMIN_ID, f"❌ Error al procesar el botón: {e}\nIntenta con /agregar ID DIAS\nEjemplo: /agregar 8864303511 30")
     return
 
 async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
-    # Si ya tenia un link anterior, revocarlo para que no se cuele con el viejo
     viejo = vip_activos.get(target_id, {}).get("link")
     if viejo:
         try:
@@ -200,23 +212,39 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
             pass
     fin = datetime.now() + timedelta(days=dias)
     fecha_texto = formatear_fecha(fin)
+    error_link = None
     try:
         link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"VIP {target_id} {dias}d")
         texto_link = link_obj.invite_link
         vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias}
     except Exception as e:
         print(f"Error link: {e}")
-        texto_link = "No se pudo crear el link, agrégalo manual desde el canal."
+        error_link = str(e)
+        texto_link = "No se pudo crear el link, agrégalo manual desde el canal. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
-    # Mensaje al cliente con fecha exacta que termina
+    # Mensaje al cliente
     await enviar_seguro(context.bot, target_id, f"🎉 ¡Listo, amor! Ya eres VIP 🎉\n\nTe agregué por {dias} días 💜\nTu VIP termina el {fecha_texto}\n\nEntra aquí, solo lo puedes usar 1 sola vez y tienes 24 horas para usarlo:\n{texto_link}\n\nSi se te vence, escribe RENOVAR.", None, disable_web_page_preview=True)
-    # Confirmacion al admin con "acceso enviado" como pediste
+    texto_confirm = f"✅ Agregado {target_id} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
+    if error_link:
+        texto_confirm += f"\n⚠️ OJO link falló: {error_link}"
+    # CORREGIDO: intentar editar la foto como caption, y SIEMPRE mandar mensaje nuevo de confirmacion
     if query:
         try:
-            await query.edit_message_text(f"✅ Agregado {target_id} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado")
-        except Exception:
-            pass
-    # Programar alarma exacta de vencimiento
+            # Si el mensaje original es foto, se edita el caption, no el texto
+            if query.message and getattr(query.message, "photo", None):
+                try:
+                    await query.edit_message_caption(caption=texto_confirm, reply_markup=None)
+                except Exception as e:
+                    print(f"edit caption fallo: {e}")
+            else:
+                try:
+                    await query.edit_message_text(texto_confirm)
+                except Exception as e:
+                    print(f"edit text fallo: {e}")
+        except Exception as e:
+            print(f"edit fallo general: {e}")
+    # Mensaje nuevo SIEMPRE, para que si veas que si hizo algo aunque falle la edicion
+    await enviar_seguro(context.bot, ADMIN_ID, texto_confirm, None)
     try:
         if getattr(context, "job_queue", None):
             try:
@@ -230,7 +258,6 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         print(e)
 
 async def hacer_vencimiento(context_bot, target_id):
-    # Funcion comun para alarma exacta y para revision de las 12 de la noche
     datos = vip_activos.get(target_id)
     if not datos:
         return
@@ -241,18 +268,15 @@ async def hacer_vencimiento(context_bot, target_id):
                 await context_bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=link_viejo)
             except Exception as e:
                 print(f"No se pudo revocar link: {e}")
-        # Sacar y desbanear para poder re-agregar cuando pague de nuevo
         try:
             await context_bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
         except Exception as e:
-            print(f"Ban ya estaba fuera o error: {e}")
+            print(f"Ban error: {e}")
         try:
             await context_bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
         except Exception as e:
             print(f"Unban error: {e}")
-        # Mensaje exacto de vencido que pediste
         await enviar_seguro(context_bot, target_id, TEXTO_VENCIDO, None)
-        # Aviso al admin, sin botones porque ya vencio
         await enviar_seguro(context_bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
     except Exception as e:
@@ -263,7 +287,6 @@ async def expirar_vip(context):
     await hacer_vencimiento(context.bot, target_id)
 
 async def revision_diaria(context):
-    # Respaldo 12 de la noche: solo revisa a los que el bot agrego. A los que ya estaban NO los toca porque no estan en vip_activos.
     ahora = datetime.now()
     vencidos = []
     for uid, datos in list(vip_activos.items()):
@@ -285,9 +308,6 @@ async def cmd_agregar(update, context):
             await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 7")
             return
         await agregar_vip(context, target, dias, None)
-        fin = vip_activos.get(target, {}).get("fin")
-        fecha_texto = formatear_fecha(fin) if fin else ""
-        await update.message.reply_text(f"✅ Agregado {target} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado")
     except Exception:
         await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 7\nEjemplo: /agregar 123456 15")
 
@@ -333,13 +353,11 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
-    # AYUDA GANA SIEMPRE
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
         await avisar_admin(context, uid, nombre, "🆘 AYUDA", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=False)
         await responder_func(TEXTO_AYUDA_LISTO, None)
         return
-    # COMPROBANTE - DIFERENCIA VIP VS TANGA
     if contiene(texto_norm, ["ya pague", "ya pagu", "ya page", "ya pag", "comprobante", "comprovante", "capture", "captura", "ticket", "transferi", "transferencia", "deposite", "pago hecho", "ya deposite"]) or msg_photo:
         ultimo = usuarios[uid].get("ultimo_tema", "vip")
         estado = usuarios[uid].get("estado", "")
@@ -468,7 +486,6 @@ def main():
     app.add_handler(CommandHandler("aprobar", cmd_aprobar))
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
-    # Revision de respaldo 12 de la noche Mexico = 06:00 UTC
     try:
         if getattr(app, "job_queue", None):
             app.job_queue.run_daily(revision_diaria, time=dt_time(hour=6, minute=0, second=0), name="revision_diaria")
