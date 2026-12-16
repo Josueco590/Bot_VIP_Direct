@@ -29,6 +29,9 @@ def run_web():
 
 usuarios = {}
 vip_activos = {}
+# AQUÍ SE GUARDA A QUIÉN LE VAS A PONER DÍAS PERSONALIZADOS
+# Ejemplo: admin_esperando_dias = 8864303511 -> el bot espera que escribas solo el número, ej: 6 o 20
+admin_esperando_dias = {}
 
 CLABE = "014470140190434923"
 TARJETA = "4915669550533218"
@@ -59,7 +62,6 @@ def texto_dias(dias):
         return "1 día"
     return f"{dias} días"
 
-# TU MENSAJE EXACTO DE YA ERES VIP - EL BOT SOLO CAMBIA DIAS, FECHA Y LINK
 def mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False):
     titulo = "🎉 ¡YUJUU, AMOR! ¡Ya eres VIP! 😈💋"
     if es_reenvio:
@@ -194,7 +196,7 @@ async def cmd_renovar(update, context):
     usuarios[user.id]["nombre"] = user.first_name
     if getattr(user, "username", None):
         usuarios[user.id]["username"] = user.username
-    await avisar_admin(context, user.id, user.first_name, "🔄 QUIERE RENOVAR - VIP", "usuario: /renovar - Quiere renovar su suscripción, ya le mandé los pagos. Cuando pague, te llegará su comprobante con botones AGREGAR.", es_vip_pago=True)
+    await avisar_admin(context, user.id, user.first_name, "🔄 QUIERE RENOVAR - VIP", "usuario: /renovar - Quiere renovar su suscripción, ya le mandé los pagos.", es_vip_pago=True)
     await msg.reply_text(TEXTO_RENOVAR_CLIENTE)
     await msg.reply_text(TEXTO_PAGOS_MEXICO, parse_mode=ParseMode.HTML)
     await msg.reply_text(TEXTO_PAGOS_USA, parse_mode=ParseMode.HTML)
@@ -205,15 +207,16 @@ async def cmd_link(update, context):
         return
     user = msg.from_user
     if user.id == ADMIN_ID:
-        await msg.reply_text("Uso para cliente: el cliente escribe /link cuando se le venció su enlace sin usarlo.")
+        await msg.reply_text("Uso para cliente.")
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "vip_link", "ultimo_tema": "vip"})
     usuarios[user.id]["nombre"] = user.first_name
     if getattr(user, "username", None):
         usuarios[user.id]["username"] = user.username
-    await avisar_admin(context, user.id, user.first_name, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", "usuario: /link - Se le venció su enlace sin usarlo. Pícale REENVIAR LINK para mandarle otro acceso, NO cobrarle de nuevo.", es_link=True)
+    await avisar_admin(context, user.id, user.first_name, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", "usuario: /link - Se le venció su enlace sin usarlo.", es_link=True)
     await msg.reply_text(TEXTO_LINK_CLIENTE)
 
+# BOTONES - SIN DÍAS FIJOS
 async def botones(update, context):
     q = update.callback_query
     if not q:
@@ -228,7 +231,6 @@ async def botones(update, context):
         await context.bot.send_message(chat_id=q.message.chat_id, text=f"🔔 Botón presionado: {data}\nProcesando...")
     except Exception as e:
         print(f"No se pudo avisar clic: {e}")
-    # REENVIAR LINK - no cambia fecha de vencimiento, solo crea otro link de 24h
     if data.startswith("reenviar_link_"):
         try:
             target = int(data[len("reenviar_link_"):])
@@ -236,21 +238,24 @@ async def botones(update, context):
         except Exception as e:
             await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error reenviar: {e}")
         return
-    if not data.startswith("agregar_"):
+    # AGREGAR OTROS DÍAS - NO muestra botones de días, pregunta el número
+    if data.startswith("agregar_dias_"):
+        try:
+            target = int(data[len("agregar_dias_"):])
+        except Exception:
+            return
+        # Guardar a quién le vas a poner días personalizados
+        admin_esperando_dias["target"] = target
+        admin_esperando_dias["chat"] = q.message.chat_id
+        await enviar_seguro(context.bot, q.message.chat_id, f"📅 ¿Por cuántos días quieres agregar a {target}?\n\n✍️ Escríbeme SOLO el número, por ejemplo:\n6\n20\n4\n11\n\nLo que tú quieras, no hay días fijos.\n\n❌ Si te equivocaste escribe CANCELAR", None)
         return
-    try:
-        resto = data[len("agregar_"):]
-        if resto.startswith("1mes_"):
-            target = int(resto[len("1mes_"):])
+    if data.startswith("agregar_1mes_"):
+        try:
+            target = int(data[len("agregar_1mes_"):])
             await agregar_vip(context, target, 30, q, None)
-        elif resto.startswith("dias_"):
-            target = int(resto[len("dias_"):])
-            await enviar_seguro(context.bot, q.message.chat_id, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 2\nEjemplo: /agregar {target} 7")
-        else:
-            await enviar_seguro(context.bot, q.message.chat_id, f"Callback desconocido: {data}")
-    except Exception as e:
-        print(f"Error botones: {e}")
-        await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error botón: {e}\nUsa /agregar ID DIAS\nEjemplo: /agregar 8864303511 30")
+        except Exception as e:
+            await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error 1 mes: {e}")
+        return
 
 async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
     viejo = vip_activos.get(target_id, {}).get("link")
@@ -271,7 +276,6 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el canal. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
-    # TU MENSAJE NUEVO - cambia solo dias / fecha / link
     mensaje_cliente = mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False)
     await enviar_seguro(context.bot, target_id, mensaje_cliente, None, disable_web_page_preview=True)
     texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
@@ -310,17 +314,15 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
 
 async def reenviar_link_vip(context, target_id, query=None):
     datos = vip_activos.get(target_id)
-    # Si no tenemos su registro guardado (porque se reinició el bot), igual le creamos un link de 24h y te avisamos que lo agregues manual con fecha
     if not datos:
         try:
             link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"REENVIO {target_id}")
             texto_link = link_obj.invite_link
         except Exception as e:
-            texto_link = f"No se pudo crear link: {e}"
-            await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}\nNo tengo su fecha guardada porque el bot se reinició. Usa /agregar {target_id} DIAS para ponerle fecha nueva.", None)
+            await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
             return
         await enviar_seguro(context.bot, target_id, f"🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {texto_link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋", None, disable_web_page_preview=True)
-        await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada, bot reiniciado). Si no recuerdas su vencimiento, usa /agregar {target_id} DIAS para dejarlo con fecha.", None)
+        await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada, bot reiniciado).", None)
         return
     fin = datos.get("fin")
     dias = datos.get("dias", 30)
@@ -401,15 +403,21 @@ async def revision_diaria(context):
 async def cmd_agregar(update, context):
     if not update.message:
         return
+    texto_completo = (update.message.text or "").strip()
+    args = context.args
+    if not args and texto_completo:
+        partes = texto_completo.split()
+        if len(partes) >= 3:
+            args = partes[1:]
     try:
-        target = int(context.args[0])
-        dias = int(context.args[1])
+        target = int(args[0])
+        dias = int(args[1])
         if dias <= 0:
-            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 2")
+            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 6")
             return
         await agregar_vip(context, target, dias, None)
     except Exception:
-        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 2\nEjemplo: /agregar 8864303511 30")
+        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 6\nEjemplo: /agregar 8864303511 20\nO usa el botón AGREGAR OTROS DÍAS y escribe solo el número.")
 
 async def cmd_quitar(update, context):
     if not update.message:
@@ -469,18 +477,16 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
             await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE / YA PAGUÉ - VIP", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=True)
             await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
             return
-    # LINK - ya pago, solo se le vencio el link sin usarlo, NO cobrar de nuevo
     if texto_norm == "link" or contiene(texto_norm, ["se me vencio el link", "vencido el link", "vencio mi link", "vencio el link", "no me sirve el link", "link vencido", "se vencio mi enlace", "mi link vencio", "quiero otro link", "otro link", "link nuevo", "no pude entrar link"]):
         usuarios[uid]["ultimo_tema"] = "vip"
         usuarios[uid]["estado"] = "vip_link"
-        await avisar_admin(context, uid, nombre, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", f"usuario: {texto} - Se le venció su enlace sin usarlo. Pícale REENVIAR LINK para mandarle otro acceso, NO cobrarle de nuevo.", photo_file_id=photo_file_id, es_link=True)
+        await avisar_admin(context, uid, nombre, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", f"usuario: {texto} - Se le venció su enlace sin usarlo.", photo_file_id=photo_file_id, es_link=True)
         await responder_func(TEXTO_LINK_CLIENTE, None)
         return
-    # RENOVAR - ya se le acabo el mes, SI tiene que pagar de nuevo
     if contiene(texto_norm, ["renovar", "renovacion", "renovo", "renue", "quiero renovar", "renovar vip"]):
         usuarios[uid]["ultimo_tema"] = "vip"
         usuarios[uid]["estado"] = "vip_renovar"
-        await avisar_admin(context, uid, nombre, "🔄 QUIERE RENOVAR - VIP", f"usuario: {texto} - Quiere renovar su suscripción. Ya le mandé los pagos. Cuando pague, te llegará su comprobante con botones AGREGAR.", photo_file_id=photo_file_id, es_vip_pago=True)
+        await avisar_admin(context, uid, nombre, "🔄 QUIERE RENOVAR - VIP", f"usuario: {texto} - Quiere renovar su suscripción.", photo_file_id=photo_file_id, es_vip_pago=True)
         await responder_func(TEXTO_RENOVAR_CLIENTE, None)
         await responder_func(TEXTO_PAGOS_MEXICO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
@@ -519,7 +525,53 @@ async def recibir_mensaje(update, context):
     if not msg or getattr(msg.chat, "type", "") != "private":
         return
     user = msg.from_user
-    if not user or user.id == ADMIN_ID:
+    # ADMIN - DÍAS PERSONALIZADOS: si le picaste a OTROS DÍAS, el bot está esperando solo el número
+    if user and user.id == ADMIN_ID:
+        texto_admin = (getattr(msg, "text", "") or "").strip()
+        texto_admin_norm = normalizar(texto_admin)
+        # Cancelar espera de días
+        if texto_admin_norm == "cancelar" and admin_esperando_dias.get("target"):
+            admin_esperando_dias.clear()
+            await msg.reply_text("❌ Cancelado. No se agregó a nadie.")
+            return
+        # Si está esperando días y escribes solo un número, ese es el día que tú quieras: 6, 20, 4, 11, lo que sea
+        if admin_esperando_dias.get("target") and texto_admin.strip().isdigit():
+            target = admin_esperando_dias.pop("target")
+            admin_esperando_dias.pop("chat", None)
+            dias = int(texto_admin.strip())
+            if dias <= 0 or dias > 365:
+                await msg.reply_text("Escribe un número entre 1 y 365. Ejemplo: 6")
+                admin_esperando_dias["target"] = target
+                return
+            await agregar_vip(context, target, dias, None)
+            return
+        # Si está esperando días pero escribiste otra cosa, recuérdale que escriba solo el número
+        if admin_esperando_dias.get("target"):
+            await msg.reply_text(f"Estoy esperando los días para {admin_esperando_dias.get('target')}.\nEscríbeme SOLO el número, por ejemplo 6 o 20.\nPara cancelar escribe CANCELAR")
+            return
+        # Respaldo /agregar como texto
+        if texto_admin.lower().startswith("/agregar"):
+            partes = texto_admin.split()
+            try:
+                target = int(partes[1])
+                dias = int(partes[2])
+                await agregar_vip(context, target, dias, None)
+                return
+            except Exception:
+                await msg.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 8864303511 6")
+                return
+        if texto_admin.lower().startswith("/quitar"):
+            try:
+                target = int(texto_admin.split()[1])
+                await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
+                await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
+                vip_activos.pop(target, None)
+                await msg.reply_text(f"✅ Quitado {target}")
+                return
+            except Exception:
+                pass
+        return
+    if not user:
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     if getattr(user, "username", None):
