@@ -40,7 +40,7 @@ PP_NOMBRE = "Pay" + "Pal"
 MESES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
 
 def formatear_fecha(fecha):
-    return f"{fecha.day} {MESES_ES[fecha.month-1]} {fecha.year}"
+    return f"{fecha.day} de {MESES_ES[fecha.month-1].lower()} de {fecha.year}"
 def normalizar(s):
     if not s:
         return ""
@@ -54,11 +54,42 @@ def contiene(texto_norm, palabras):
         if p in texto_norm:
             return True
     return False
+def texto_dias(dias):
+    if dias == 1:
+        return "1 día"
+    return f"{dias} días"
+
+# TU MENSAJE EXACTO DE YA ERES VIP - EL BOT SOLO CAMBIA DIAS, FECHA Y LINK
+def mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False):
+    titulo = "🎉 ¡YUJUU, AMOR! ¡Ya eres VIP! 😈💋"
+    if es_reenvio:
+        titulo = "🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋"
+    return f"""{titulo}
+
+💕 Tienes {texto_dias(dias)} para disfrutar de todo mi contenido exclusivo.
+
+📅 Tu VIP vence el {fecha_texto}.
+
+👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!
+
+🔗 {texto_link}
+
+⚠️ IMPORTANTE:
+
+* El enlace solo se puede utilizar UNA SOLA VEZ.
+* Tienes 24 horas para utilizarlo.
+* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.
+
+💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀
+
+Mich Ivy 💋"""
 
 TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n💋 ¡Te espero en mi VIP! 💕"
 TEXTO_PAGOS_MEXICO = "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\nSolo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: $200 MXN"
 TEXTO_PAGOS_USA = "🇺🇸 MÉTODOS DE PAGO - USA\n\nSolo para Grupo VIP.\n\n━━━━━━━━━━━━━━\n\n💸 1. " + REM_NOMBRE + "\n\nEscribe la palabra " + REM_NOMBRE + " y Mich Ivy te pasa personalmente los datos.\n\n💰 Grupo VIP: $15 USD\n\n━━━━━━━━━━━━━━\n\n💳 2. " + PP_NOMBRE + "\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n\n✨ Precios finales con comisión incluida.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
-TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago del Grupo VIP y obtener los datos para realizar tu compra.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
+TEXTO_RENOVAR_CLIENTE = "💕 ¡Claro que sí, amor! ¡Vamos a renovar tu VIP! 💖\n\nTe mando de nuevo mis métodos de pago, es lo mismo que la primera vez. 🎀\n\nDespués de pagar, manda tu comprobante aquí mismo y Mich te vuelve a agregar. 💋"
+TEXTO_LINK_CLIENTE = "💕 ¡Claro que sí, amor! 💖\n\nYa le avisé a Mich Ivy que se te venció tu enlace sin usarlo. 🎀\n\n✨ En breve te manda uno nuevo, no tienes que pagar otra vez porque tú ya pagaste.\n\n💋 ¡Gracias por avisarme!"
+TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago del Grupo VIP y obtener los datos para realizar tu compra.\n\n🔄 “Renovar”\nSi ya fuiste VIP y se te venció tu mes, escribe RENOVAR para volver a entrar.\n\n🔗 “Link”\nSi ya pagaste pero se te venció tu enlace sin usarlo, escribe LINK para que te mandemos uno nuevo.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
 TEXTO_AYUDA_LISTO = "💕 ¡Listo, amor! 💖\n\nMich Ivy ya fue notificada de tu pregunta y te responderá personalmente en cuanto esté disponible. 🎀\n\n✨ Gracias por tu paciencia y por esperar un poquito.\n\n💋 ¡En breve estaremos contigo!"
 TEXTO_ENCUENTROS = "💕 ¡Hola, amor! 💖\n\nGracias por tu interés, pero quiero aclararte que:\n\n🚫 No realizo encuentros personales.\n🚫 No ofrezco servicios de escort.\n🚫 No realizo videollamadas.\n\n🎀 Mi contenido es exclusivamente digital y está disponible a través de mi Grupo VIP.\n\n¡Gracias por comprenderlo! 💋💕"
 TEXTO_REMITLY_INFO = "💕 ¡Perfecto, amor! 💖\n\nMich Ivy ya recibió tu solicitud. 🎀\n\n💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de " + REM_NOMBRE + ".\n\n✨ ¡Gracias por tu paciencia! 💋"
@@ -94,7 +125,7 @@ async def obtener_username(context, user_id):
         print(f"No se pudo obtener username: {e}")
     return None
 
-async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None, es_vip_pago=False):
+async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None, es_vip_pago=False, es_link=False):
     try:
         username = await obtener_username(context, user_id)
         if username:
@@ -105,6 +136,11 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
             url_perfil = f"tg://user?id={user_id}"
             linea_usuario = f"👤 {nombre} (ID: {user_id})"
             boton_chat = InlineKeyboardButton("👤 VER PERFIL", url=url_perfil)
+        if es_link:
+            kb = InlineKeyboardMarkup([[boton_chat],[InlineKeyboardButton("🔗 REENVIAR LINK - VIP", callback_data=f"reenviar_link_{user_id}")],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")]])
+            texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
+            await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
+            return
         if es_vip_pago:
             kb = InlineKeyboardMarkup([[boton_chat],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")],[InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{user_id}")]])
             texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
@@ -146,7 +182,38 @@ async def cmd_id(update, context):
     u = update.message.from_user
     await update.message.reply_text(f"Tu ID es: {u.id}\nTu usuario es: @{u.username if u.username else 'sin usuario'}\nTu nombre es: {u.first_name}")
 
-# BOTONES CORREGIDOS: SIN BLOQUEO POR ID, SIEMPRE AVISA QUE LLEGO EL CLIC
+async def cmd_renovar(update, context):
+    msg = update.message
+    if not msg:
+        return
+    user = msg.from_user
+    if user.id == ADMIN_ID:
+        await msg.reply_text("Uso para cliente: el cliente escribe /renovar y le llegan los pagos.")
+        return
+    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "vip", "ultimo_tema": "vip"})
+    usuarios[user.id]["nombre"] = user.first_name
+    if getattr(user, "username", None):
+        usuarios[user.id]["username"] = user.username
+    await avisar_admin(context, user.id, user.first_name, "🔄 QUIERE RENOVAR - VIP", "usuario: /renovar - Quiere renovar su suscripción, ya le mandé los pagos. Cuando pague, te llegará su comprobante con botones AGREGAR.", es_vip_pago=True)
+    await msg.reply_text(TEXTO_RENOVAR_CLIENTE)
+    await msg.reply_text(TEXTO_PAGOS_MEXICO, parse_mode=ParseMode.HTML)
+    await msg.reply_text(TEXTO_PAGOS_USA, parse_mode=ParseMode.HTML)
+
+async def cmd_link(update, context):
+    msg = update.message
+    if not msg:
+        return
+    user = msg.from_user
+    if user.id == ADMIN_ID:
+        await msg.reply_text("Uso para cliente: el cliente escribe /link cuando se le venció su enlace sin usarlo.")
+        return
+    usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "vip_link", "ultimo_tema": "vip"})
+    usuarios[user.id]["nombre"] = user.first_name
+    if getattr(user, "username", None):
+        usuarios[user.id]["username"] = user.username
+    await avisar_admin(context, user.id, user.first_name, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", "usuario: /link - Se le venció su enlace sin usarlo. Pícale REENVIAR LINK para mandarle otro acceso, NO cobrarle de nuevo.", es_link=True)
+    await msg.reply_text(TEXTO_LINK_CLIENTE)
+
 async def botones(update, context):
     q = update.callback_query
     if not q:
@@ -156,12 +223,19 @@ async def botones(update, context):
     except Exception:
         pass
     data = q.data or ""
-    print(f"CALLBACK RECIBIDO: {data} de {q.from_user.id} en chat {q.message.chat_id if q.message else '?'}")
-    # AVISO INMEDIATO PARA QUE SEPAS QUE SI LLEGO EL CLIC - SI ESTO NO TE LLEGA, ES QUE RENDER TIENE 2 BOTS
+    print(f"CALLBACK RECIBIDO: {data} de {q.from_user.id}")
     try:
         await context.bot.send_message(chat_id=q.message.chat_id, text=f"🔔 Botón presionado: {data}\nProcesando...")
     except Exception as e:
         print(f"No se pudo avisar clic: {e}")
+    # REENVIAR LINK - no cambia fecha de vencimiento, solo crea otro link de 24h
+    if data.startswith("reenviar_link_"):
+        try:
+            target = int(data[len("reenviar_link_"):])
+            await reenviar_link_vip(context, target, q)
+        except Exception as e:
+            await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error reenviar: {e}")
+        return
     if not data.startswith("agregar_"):
         return
     try:
@@ -171,7 +245,7 @@ async def botones(update, context):
             await agregar_vip(context, target, 30, q, None)
         elif resto.startswith("dias_"):
             target = int(resto[len("dias_"):])
-            await enviar_seguro(context.bot, q.message.chat_id, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 7\nEjemplo: /agregar {target} 15")
+            await enviar_seguro(context.bot, q.message.chat_id, f"Para agregar por otros días escribe:\n/agregar {target} DIAS\nEjemplo: /agregar {target} 2\nEjemplo: /agregar {target} 7")
         else:
             await enviar_seguro(context.bot, q.message.chat_id, f"Callback desconocido: {data}")
     except Exception as e:
@@ -197,11 +271,12 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el canal. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
-    await enviar_seguro(context.bot, target_id, f"🎉 ¡Listo, amor! Ya eres VIP 🎉\n\nTe agregué por {dias} días 💜\nTu VIP termina el {fecha_texto}\n\nEntra aquí, solo lo puedes usar 1 sola vez y tienes 24 horas para usarlo:\n{texto_link}\n\nSi se te vence, escribe RENOVAR.", None, disable_web_page_preview=True)
-    texto_confirm = f"✅ Agregado {target_id} por {dias} días.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
+    # TU MENSAJE NUEVO - cambia solo dias / fecha / link
+    mensaje_cliente = mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False)
+    await enviar_seguro(context.bot, target_id, mensaje_cliente, None, disable_web_page_preview=True)
+    texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
     if error_link:
         texto_confirm += f"\n⚠️ OJO link falló: {error_link}"
-    # Confirmacion SIEMPRE como mensaje nuevo, no solo editando la foto
     chat_destino = ADMIN_ID
     if query and query.message:
         chat_destino = query.message.chat_id
@@ -219,7 +294,6 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
         except Exception as e:
             print(f"edit fallo: {e}")
     await enviar_seguro(context.bot, chat_destino, texto_confirm, None)
-    # Si el chat donde picaste no es el ADMIN_ID, tambien avisa al ADMIN_ID
     if chat_destino != ADMIN_ID:
         await enviar_seguro(context.bot, ADMIN_ID, texto_confirm, None)
     try:
@@ -233,6 +307,59 @@ async def agregar_vip(context, target_id, dias, query=None, bc_id=None):
             context.job_queue.run_once(expirar_vip, when=dias*24*3600, data=target_id, name=f"exp_{target_id}")
     except Exception as e:
         print(e)
+
+async def reenviar_link_vip(context, target_id, query=None):
+    datos = vip_activos.get(target_id)
+    # Si no tenemos su registro guardado (porque se reinició el bot), igual le creamos un link de 24h y te avisamos que lo agregues manual con fecha
+    if not datos:
+        try:
+            link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"REENVIO {target_id}")
+            texto_link = link_obj.invite_link
+        except Exception as e:
+            texto_link = f"No se pudo crear link: {e}"
+            await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}\nNo tengo su fecha guardada porque el bot se reinició. Usa /agregar {target_id} DIAS para ponerle fecha nueva.", None)
+            return
+        await enviar_seguro(context.bot, target_id, f"🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {texto_link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋", None, disable_web_page_preview=True)
+        await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada, bot reiniciado). Si no recuerdas su vencimiento, usa /agregar {target_id} DIAS para dejarlo con fecha.", None)
+        return
+    fin = datos.get("fin")
+    dias = datos.get("dias", 30)
+    viejo = datos.get("link")
+    if viejo:
+        try:
+            await context.bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=viejo)
+        except Exception:
+            pass
+    fecha_texto = formatear_fecha(fin) if fin else "fecha guardada"
+    try:
+        link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"REENVIO {target_id}")
+        texto_link = link_obj.invite_link
+        vip_activos[target_id]["link"] = texto_link
+    except Exception as e:
+        await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
+        return
+    mensaje_cliente = mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=True)
+    await enviar_seguro(context.bot, target_id, mensaje_cliente, None, disable_web_page_preview=True)
+    texto_confirm = f"✅ Reenviado link a {target_id}.\n📅 Su VIP sigue venciendo el: {fecha_texto}\n🔗 nuevo acceso enviado - NO se le cobró de nuevo"
+    chat_destino = ADMIN_ID
+    if query and query.message:
+        chat_destino = query.message.chat_id
+        try:
+            if getattr(query.message, "photo", None):
+                try:
+                    await query.edit_message_caption(caption=texto_confirm, reply_markup=None)
+                except Exception:
+                    pass
+            else:
+                try:
+                    await query.edit_message_text(texto_confirm)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    await enviar_seguro(context.bot, chat_destino, texto_confirm, None)
+    if chat_destino != ADMIN_ID:
+        await enviar_seguro(context.bot, ADMIN_ID, texto_confirm, None)
 
 async def hacer_vencimiento(context_bot, target_id):
     datos = vip_activos.get(target_id)
@@ -274,16 +401,15 @@ async def revision_diaria(context):
 async def cmd_agregar(update, context):
     if not update.message:
         return
-    # Este comando NO depende del boton, por eso siempre funciona aunque el boton falle
     try:
         target = int(context.args[0])
         dias = int(context.args[1])
         if dias <= 0:
-            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 7")
+            await update.message.reply_text("Los días deben ser más de 0. Ejemplo: /agregar 123456 2")
             return
         await agregar_vip(context, target, dias, None)
     except Exception:
-        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 7\nEjemplo: /agregar 8864303511 30")
+        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 2\nEjemplo: /agregar 8864303511 30")
 
 async def cmd_quitar(update, context):
     if not update.message:
@@ -314,7 +440,7 @@ async def cmd_aprobar(update, context):
         return
     try:
         target = int(context.args[0])
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{target}")], [InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{target}")]])
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{target}")], [InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{target}")], [InlineKeyboardButton("🔗 REENVIAR LINK - VIP", callback_data=f"reenviar_link_{target}")]])
         await update.message.reply_text(f"¿Agregar VIP a {target}?", reply_markup=kb)
     except Exception:
         await update.message.reply_text("Uso: /aprobar ID")
@@ -343,6 +469,22 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
             await avisar_admin(context, uid, nombre, "🧾 COMPROBANTE / YA PAGUÉ - VIP", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=True)
             await responder_func(TEXTO_COMPROBANTE_RECIBIDO, None)
             return
+    # LINK - ya pago, solo se le vencio el link sin usarlo, NO cobrar de nuevo
+    if texto_norm == "link" or contiene(texto_norm, ["se me vencio el link", "vencido el link", "vencio mi link", "vencio el link", "no me sirve el link", "link vencido", "se vencio mi enlace", "mi link vencio", "quiero otro link", "otro link", "link nuevo", "no pude entrar link"]):
+        usuarios[uid]["ultimo_tema"] = "vip"
+        usuarios[uid]["estado"] = "vip_link"
+        await avisar_admin(context, uid, nombre, "🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ", f"usuario: {texto} - Se le venció su enlace sin usarlo. Pícale REENVIAR LINK para mandarle otro acceso, NO cobrarle de nuevo.", photo_file_id=photo_file_id, es_link=True)
+        await responder_func(TEXTO_LINK_CLIENTE, None)
+        return
+    # RENOVAR - ya se le acabo el mes, SI tiene que pagar de nuevo
+    if contiene(texto_norm, ["renovar", "renovacion", "renovo", "renue", "quiero renovar", "renovar vip"]):
+        usuarios[uid]["ultimo_tema"] = "vip"
+        usuarios[uid]["estado"] = "vip_renovar"
+        await avisar_admin(context, uid, nombre, "🔄 QUIERE RENOVAR - VIP", f"usuario: {texto} - Quiere renovar su suscripción. Ya le mandé los pagos. Cuando pague, te llegará su comprobante con botones AGREGAR.", photo_file_id=photo_file_id, es_vip_pago=True)
+        await responder_func(TEXTO_RENOVAR_CLIENTE, None)
+        await responder_func(TEXTO_PAGOS_MEXICO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        return
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
         usuarios[uid]["estado"] = "espera_comprobante_remitly"
         await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE + " - VIP", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=False)
@@ -366,10 +508,6 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         return
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
-        usuarios[uid]["ultimo_tema"] = "vip"
-        await responder_func(TEXTO_INFO_GENERAL, None)
-        return
-    if contiene(texto_norm, ["renovar", "renovacion", "renovo"]):
         usuarios[uid]["ultimo_tema"] = "vip"
         await responder_func(TEXTO_INFO_GENERAL, None)
         return
@@ -441,7 +579,6 @@ async def recibir_conexion(update, context):
 def main():
     threading.Thread(target=run_web, daemon=True).start()
     app = Application.builder().token(BOT_TOKEN).build()
-    # Callback PRIMERO, para que no lo tape otro handler
     app.add_handler(CallbackQueryHandler(botones))
     if TIENE_BUSINESS:
         app.add_handler(BusinessMessageHandler(recibir_business))
@@ -457,6 +594,8 @@ def main():
         app.add_handler(TypeHandler(Update, wrapper_business, block=False))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("id", cmd_id))
+    app.add_handler(CommandHandler("renovar", cmd_renovar))
+    app.add_handler(CommandHandler("link", cmd_link))
     app.add_handler(CommandHandler("agregar", cmd_agregar))
     app.add_handler(CommandHandler("quitar", cmd_quitar))
     app.add_handler(CommandHandler("aprobar", cmd_aprobar))
