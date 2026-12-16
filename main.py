@@ -114,6 +114,18 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         except Exception as e:
             print(f"Error enviar: {e}")
 
+async def enviar_a_cliente(context, target_id, texto, **kwargs):
+    # Si el cliente te escribió por tu chat personal de Mich, va por ahí. Si no, va por el bot.
+    bc_id = usuarios.get(target_id, {}).get("bc_id")
+    if bc_id:
+        try:
+            await context.bot.send_message(chat_id=target_id, text=texto, business_connection_id=bc_id, **kwargs)
+            return True
+        except Exception as e:
+            print(f"No se pudo por business, mando por bot: {e}")
+    await enviar_seguro(context.bot, target_id, texto, None, **kwargs)
+    return False
+
 async def obtener_username(context, user_id):
     u = usuarios.get(user_id, {}).get("username")
     if u: return u
@@ -162,6 +174,25 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
     except Exception as e:
         print(f"Error avisar admin: {e}")
 
+async def editar_pantalla_dias(q, target, borrador):
+    txt = texto_dias_pantalla(target, borrador)
+    kb = teclado_dias(target, borrador)
+    try:
+        if getattr(q.message, "photo", None) or getattr(q.message, "caption", None):
+            await q.edit_message_caption(caption=txt, reply_markup=kb)
+        else:
+            await q.edit_message_text(txt, reply_markup=kb)
+    except Exception as e:
+        print(f"Editar dias fallo, mando nuevo: {e}")
+        try:
+            await q.message.delete()
+        except Exception:
+            pass
+        try:
+            await q.message.reply_text(txt, reply_markup=kb)
+        except Exception as e2:
+            print(f"Reenviar dias fallo: {e2}")
+
 async def start(update, context):
     msg = update.message
     if not msg: return
@@ -199,24 +230,30 @@ async def botones(update, context):
                 except Exception: pass
                 return
             dias_borrador[target] = nuevo
-            await q.edit_message_text(texto_dias_pantalla(target, nuevo), reply_markup=teclado_dias(target, nuevo))
+            await editar_pantalla_dias(q, target, nuevo)
             return
         if data.startswith("dias_b_"):
             target = int(data.split("_")[2])
             actual = dias_borrador.get(target, "")
             nuevo = actual[:-1] if actual else ""
             dias_borrador[target] = nuevo
-            await q.edit_message_text(texto_dias_pantalla(target, nuevo), reply_markup=teclado_dias(target, nuevo))
+            await editar_pantalla_dias(q, target, nuevo)
             return
         if data.startswith("dias_c_"):
             target = int(data.split("_")[2])
             dias_borrador[target] = ""
-            await q.edit_message_text(texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
+            await editar_pantalla_dias(q, target, "")
             return
         if data.startswith("dias_x_"):
             target = int(data.split("_")[2])
             dias_borrador.pop(target, None)
-            await q.edit_message_text(f"❌ Cancelado. No se agregó a {target}.", reply_markup=None)
+            try:
+                if getattr(q.message, "photo", None) or getattr(q.message, "caption", None):
+                    await q.edit_message_caption(caption=f"❌ Cancelado. No se agregó a {target}.", reply_markup=None)
+                else:
+                    await q.edit_message_text(f"❌ Cancelado. No se agregó a {target}.", reply_markup=None)
+            except Exception:
+                await enviar_seguro(context.bot, q.message.chat_id, f"❌ Cancelado. No se agregó a {target}.", None)
             return
         if data.startswith("dias_ok_"):
             target = int(data.split("_")[2])
@@ -237,7 +274,7 @@ async def botones(update, context):
             target = int(data[len("agregar_dias_"):])
             dias_borrador[target] = ""
             try:
-                if getattr(q.message, "photo", None):
+                if getattr(q.message, "photo", None) or getattr(q.message, "caption", None):
                     await q.edit_message_caption(caption=texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
                 else:
                     await q.edit_message_text(texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
@@ -270,12 +307,12 @@ async def agregar_vip(context, target_id, dias, query=None):
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
-    await enviar_seguro(context.bot, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, False), None, disable_web_page_preview=True)
+    await enviar_a_cliente(context, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, False), disable_web_page_preview=True)
     texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
     if error_link: texto_confirm += f"\n⚠️ OJO link falló: {error_link}"
     if query and query.message:
         try:
-            if getattr(query.message, "photo", None):
+            if getattr(query.message, "photo", None) or getattr(query.message, "caption", None):
                 await query.edit_message_caption(caption=texto_confirm, reply_markup=None)
             else:
                 await query.edit_message_text(texto_confirm)
@@ -303,7 +340,7 @@ async def reenviar_link_vip(context, target_id, query=None):
         except Exception as e:
             await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
             return
-        await enviar_seguro(context.bot, target_id, f"🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {texto_link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋", None, disable_web_page_preview=True)
+        await enviar_a_cliente(context, target_id, f"🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {texto_link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋", disable_web_page_preview=True)
         await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada, bot reiniciado).", None)
         return
     fin = datos.get("fin"); dias = datos.get("dias", 30); viejo = datos.get("link")
@@ -318,11 +355,11 @@ async def reenviar_link_vip(context, target_id, query=None):
     except Exception as e:
         await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
         return
-    await enviar_seguro(context.bot, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, True), None, disable_web_page_preview=True)
+    await enviar_a_cliente(context, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, True), disable_web_page_preview=True)
     texto_confirm = f"✅ Reenviado link a {target_id}.\n📅 Su VIP sigue venciendo el: {fecha_texto}\n🔗 nuevo acceso enviado - NO se le cobró de nuevo"
     if query and query.message:
         try:
-            if getattr(query.message, "photo", None):
+            if getattr(query.message, "photo", None) or getattr(query.message, "caption", None):
                 await query.edit_message_caption(caption=texto_confirm, reply_markup=None)
             else:
                 await query.edit_message_text(texto_confirm)
