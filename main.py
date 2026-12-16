@@ -2,8 +2,20 @@ import os, threading, unicodedata, re
 from datetime import datetime, timedelta, time as dt_time
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, BusinessMessageHandler
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, TypeHandler
 from telegram.constants import ParseMode
+
+# ARREGLO: Si tu version no tiene BusinessMessageHandler, no tumba el bot, usa TypeHandler
+try:
+    from telegram.ext import BusinessMessageHandler
+    TIENE_BUSINESS = True
+except Exception:
+    TIENE_BUSINESS = False
+try:
+    from telegram.ext import BusinessConnectionHandler
+    TIENE_CONEXION = True
+except Exception:
+    TIENE_CONEXION = False
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "8737553272"))
@@ -45,7 +57,6 @@ def texto_dias(d):
     return "1 día" if d==1 else f"{d} días"
 
 def teclado_dias(target, borrador):
-    b = borrador if borrador else "0"
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("1", callback_data=f"dias_d_{target}_1"), InlineKeyboardButton("2", callback_data=f"dias_d_{target}_2"), InlineKeyboardButton("3", callback_data=f"dias_d_{target}_3")],
         [InlineKeyboardButton("4", callback_data=f"dias_d_{target}_4"), InlineKeyboardButton("5", callback_data=f"dias_d_{target}_5"), InlineKeyboardButton("6", callback_data=f"dias_d_{target}_6")],
@@ -465,7 +476,18 @@ def main():
     threading.Thread(target=run_web, daemon=True).start()
     app = Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
     app.add_handler(CallbackQueryHandler(botones))
-    app.add_handler(BusinessMessageHandler(recibir_business))
+    if TIENE_BUSINESS:
+        app.add_handler(BusinessMessageHandler(recibir_business))
+        if TIENE_CONEXION:
+            try:
+                app.add_handler(BusinessConnectionHandler(lambda u, c: None))
+            except Exception:
+                pass
+    else:
+        async def wrapper_business(update, context):
+            if getattr(update, "business_message", None):
+                await recibir_business(update, context)
+        app.add_handler(TypeHandler(Update, wrapper_business))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("ping", cmd_ping))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
