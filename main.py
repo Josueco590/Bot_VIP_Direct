@@ -29,7 +29,8 @@ def run_web():
 
 usuarios = {}
 vip_activos = {}
-admin_esperando_dias = {}
+# Borrador de días por target, solo con botones, sin escribir
+dias_borrador = {}
 
 CLABE = "014470140190434923"
 TARJETA = "4915669550533218"
@@ -59,6 +60,22 @@ def texto_dias(dias):
     if dias == 1:
         return "1 día"
     return f"{dias} días"
+
+def teclado_dias(target, borrador):
+    texto_borrador = borrador if borrador else "0"
+    kb = [
+        [InlineKeyboardButton("1", callback_data=f"dias_d_{target}_1"), InlineKeyboardButton("2", callback_data=f"dias_d_{target}_2"), InlineKeyboardButton("3", callback_data=f"dias_d_{target}_3")],
+        [InlineKeyboardButton("4", callback_data=f"dias_d_{target}_4"), InlineKeyboardButton("5", callback_data=f"dias_d_{target}_5"), InlineKeyboardButton("6", callback_data=f"dias_d_{target}_6")],
+        [InlineKeyboardButton("7", callback_data=f"dias_d_{target}_7"), InlineKeyboardButton("8", callback_data=f"dias_d_{target}_8"), InlineKeyboardButton("9", callback_data=f"dias_d_{target}_9")],
+        [InlineKeyboardButton("C", callback_data=f"dias_c_{target}"), InlineKeyboardButton("0", callback_data=f"dias_d_{target}_0"), InlineKeyboardButton("⌫", callback_data=f"dias_b_{target}")],
+        [InlineKeyboardButton("❌ CANCELAR", callback_data=f"dias_x_{target}")],
+        [InlineKeyboardButton("✅ CONFIRMAR", callback_data=f"dias_ok_{target}")],
+    ]
+    return InlineKeyboardMarkup(kb)
+
+def texto_dias_pantalla(target, borrador):
+    texto_borrador = borrador if borrador else "0"
+    return f"📅 ¿Por cuántos días quieres agregar a {target}?\n\nDías: {texto_borrador}\n\n✍️ Pícale a los números:\n\n❌ Si te equivocaste pícale CANCELAR"
 
 def mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False):
     titulo = "🎉 ¡YUJUU, AMOR! ¡Ya eres VIP! 😈💋"
@@ -219,11 +236,99 @@ async def botones(update, context):
     if not q:
         return
     try:
-        await q.answer("Procesando...", show_alert=False)
+        await q.answer()
     except Exception:
         pass
     data = q.data or ""
     print(f"CALLBACK: {data} de {q.from_user.id} chat {q.message.chat_id}")
+    # --- TECLADO DE DÍAS: TODO POR BOTÓN ---
+    if data.startswith("dias_d_"):
+        try:
+            _, _, target_s, digito = data.split("_")
+            target = int(target_s)
+            actual = dias_borrador.get(target, "")
+            if len(actual) >= 3:
+                try:
+                    await q.answer("Máximo 365 días", show_alert=True)
+                except Exception:
+                    pass
+                return
+            if actual == "" and digito == "0":
+                return
+            nuevo = actual + digito
+            if int(nuevo) > 365:
+                try:
+                    await q.answer("Máximo 365 días", show_alert=True)
+                except Exception:
+                    pass
+                return
+            dias_borrador[target] = nuevo
+            try:
+                await q.edit_message_text(texto_dias_pantalla(target, nuevo), reply_markup=teclado_dias(target, nuevo))
+            except Exception as e:
+                print(f"edit dias: {e}")
+            return
+        except Exception as e:
+            print(f"Error dias_d: {e}")
+            return
+    if data.startswith("dias_b_"):
+        try:
+            target = int(data.split("_")[2])
+            actual = dias_borrador.get(target, "")
+            nuevo = actual[:-1] if actual else ""
+            dias_borrador[target] = nuevo
+            try:
+                await q.edit_message_text(texto_dias_pantalla(target, nuevo), reply_markup=teclado_dias(target, nuevo))
+            except Exception as e:
+                print(e)
+            return
+        except Exception:
+            return
+    if data.startswith("dias_c_"):
+        try:
+            target = int(data.split("_")[2])
+            dias_borrador[target] = ""
+            try:
+                await q.edit_message_text(texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
+            except Exception:
+                pass
+            return
+        except Exception:
+            return
+    if data.startswith("dias_x_"):
+        try:
+            target = int(data.split("_")[2])
+            dias_borrador.pop(target, None)
+            try:
+                await q.edit_message_text(f"❌ Cancelado. No se agregó a {target}.", reply_markup=None)
+            except Exception:
+                await enviar_seguro(context.bot, q.message.chat_id, f"❌ Cancelado. No se agregó a {target}.", None)
+            return
+        except Exception:
+            return
+    if data.startswith("dias_ok_"):
+        try:
+            target = int(data.split("_")[2])
+            borrador = dias_borrador.get(target, "")
+            if not borrador or borrador == "0":
+                try:
+                    await q.answer("Primero pícale a un número", show_alert=True)
+                except Exception:
+                    pass
+                return
+            dias = int(borrador)
+            if dias <= 0 or dias > 365:
+                try:
+                    await q.answer("Tiene que ser entre 1 y 365", show_alert=True)
+                except Exception:
+                    pass
+                return
+            dias_borrador.pop(target, None)
+            await agregar_vip(context, target, dias, q, None)
+            return
+        except Exception as e:
+            print(f"Error dias_ok: {e}")
+            return
     if data.startswith("reenviar_link_"):
         try:
             target = int(data[len("reenviar_link_"):])
@@ -236,11 +341,22 @@ async def botones(update, context):
             target = int(data[len("agregar_dias_"):])
         except Exception:
             return
-        admin_esperando_dias.clear()
-        admin_esperando_dias["target"] = target
-        admin_esperando_dias["chat"] = q.message.chat_id
-        admin_esperando_dias["user"] = q.from_user.id
-        await enviar_seguro(context.bot, q.message.chat_id, f"📅 ¿Por cuántos días quieres agregar a {target}?\n\n✍️ Escríbeme SOLO el número:\n\n❌ Si te equivocaste escribe CANCELAR", None)
+        dias_borrador[target] = ""
+        # Cambiamos el mismo mensaje a teclado, no mandamos mensaje nuevo que se pierda
+        try:
+            if getattr(q.message, "photo", None):
+                try:
+                    await q.edit_message_caption(caption=texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
+                except Exception:
+                    await enviar_seguro(context.bot, q.message.chat_id, texto_dias_pantalla(target, ""), teclado_dias(target, ""))
+            else:
+                try:
+                    await q.edit_message_text(texto_dias_pantalla(target, ""), reply_markup=teclado_dias(target, ""))
+                except Exception:
+                    await enviar_seguro(context.bot, q.message.chat_id, texto_dias_pantalla(target, ""), teclado_dias(target, ""))
+        except Exception as e:
+            print(f"Error abrir teclado dias: {e}")
+            await enviar_seguro(context.bot, q.message.chat_id, texto_dias_pantalla(target, ""), teclado_dias(target, ""))
         return
     if data.startswith("agregar_1mes_"):
         try:
@@ -396,22 +512,14 @@ async def revision_diaria(context):
 async def cmd_agregar(update, context):
     if not update.message:
         return
-    texto_completo = (update.message.text or "").strip()
-    args = context.args
-    if not args and texto_completo:
-        partes = texto_completo.split()
-        if len(partes) >= 3:
-            args = partes[1:]
     try:
-        target = int(args[0])
-        dias = int(args[1])
+        target = int(context.args[0]); dias = int(context.args[1])
         if dias <= 0 or dias > 365:
-            await update.message.reply_text("Los días deben ser entre 1 y 365. Ejemplo: /agregar 123456 6")
+            await update.message.reply_text("Los días deben ser entre 1 y 365.")
             return
-        admin_esperando_dias.clear()
         await agregar_vip(context, target, dias, None)
     except Exception:
-        await update.message.reply_text("Uso: /agregar ID DIAS\nEjemplo: /agregar 123456 6\nEjemplo: /agregar 8864303511 20")
+        await update.message.reply_text("Uso: /agregar ID DIAS")
 
 async def cmd_quitar(update, context):
     if not update.message:
@@ -427,13 +535,7 @@ async def cmd_quitar(update, context):
         await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
         await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
         vip_activos.pop(target, None)
-        try:
-            jobs = context.job_queue.get_jobs_by_name(f"exp_{target}")
-            for j in jobs:
-                j.schedule_removal()
-        except Exception:
-            pass
-        await update.message.reply_text(f"✅ Quitado {target}. Link revocado.")
+        await update.message.reply_text(f"✅ Quitado {target}.")
     except Exception:
         await update.message.reply_text("Uso: /quitar ID")
 
@@ -514,72 +616,6 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
     await responder_func(TEXTO_MENU_REINTEGRACION, None)
     return
 
-# --- FUNCIÓN ÚNICA PARA ADMIN: LA USAN LOS 2 TIPOS DE MENSAJE ---
-async def manejar_mensaje_admin(context, user, chat_id, texto_raw, reply_to_text, responder_directo):
-    texto_norm = normalizar(texto_raw)
-    print(f"ADMIN MSG de {user.id} chat {chat_id} esperando={admin_esperando_dias} texto={texto_raw!r}")
-    if texto_norm == "cancelar":
-        if admin_esperando_dias.get("target"):
-            admin_esperando_dias.clear()
-            await responder_directo("❌ Cancelado. No se agregó a nadie.")
-        else:
-            await responder_directo("❌ Cancelado. No había nadie esperando días.")
-        return True
-    if texto_raw.lower().startswith("/agregar"):
-        partes = texto_raw.split()
-        try:
-            target = int(partes[1]); dias = int(partes[2])
-            if dias <= 0 or dias > 365:
-                await responder_directo("Los días deben ser entre 1 y 365. Ejemplo: /agregar 8864303511 6")
-                return True
-            admin_esperando_dias.clear()
-            await agregar_vip(context, target, dias, None)
-            return True
-        except Exception:
-            await responder_directo("Uso: /agregar ID DIAS\nEjemplo: /agregar 8864303511 6")
-            return True
-    if texto_raw.lower().startswith("/quitar"):
-        try:
-            target = int(texto_raw.split()[1])
-            await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
-            await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target)
-            vip_activos.pop(target, None)
-            await responder_directo(f"✅ Quitado {target}")
-            return True
-        except Exception:
-            pass
-    target_por_respuesta = None
-    if reply_to_text:
-        m = re.search(r"agregar a\s*(\d+)", reply_to_text)
-        if m:
-            try:
-                target_por_respuesta = int(m.group(1))
-            except Exception:
-                target_por_respuesta = None
-    target_esperando = admin_esperando_dias.get("target") or target_por_respuesta
-    if target_esperando:
-        if texto_raw.strip().isdigit():
-            dias = int(texto_raw.strip())
-            if dias <= 0 or dias > 365:
-                await responder_directo(f"⚠️ Ese número no es válido.\n\nEscríbeme SOLO un número entre 1 y 365, por ejemplo 6 o 20.\n\nO escribe CANCELAR si te equivocaste.")
-                if not admin_esperando_dias.get("target"):
-                    admin_esperando_dias["target"] = target_esperando
-                    admin_esperando_dias["chat"] = chat_id
-                return True
-            admin_esperando_dias.clear()
-            await agregar_vip(context, target_esperando, dias, None)
-            return True
-        else:
-            await responder_directo(f"⚠️ Ese número no es válido.\n\nEscríbeme SOLO el número, por ejemplo 6 o 20, sin letras ni puntos.\n\nPara {target_esperando} sigo esperando.\n\nO escribe CANCELAR si te equivocaste.")
-            if not admin_esperando_dias.get("target"):
-                admin_esperando_dias["target"] = target_esperando
-                admin_esperando_dias["chat"] = chat_id
-            return True
-    if texto_raw.strip().isdigit():
-        await responder_directo("No estoy esperando días para nadie.\n\nPícale primero a AGREGAR OTROS DÍAS en el comprobante y luego escríbeme el número.\n\nO usa directo: /agregar ID DIAS\nEjemplo: /agregar 8864303511 6")
-        return True
-    return False
-
 async def recibir_mensaje(update, context):
     msg = update.message
     if not msg or getattr(msg.chat, "type", "") != "private":
@@ -587,16 +623,7 @@ async def recibir_mensaje(update, context):
     user = msg.from_user
     if not user:
         return
-    es_admin = (user.id == ADMIN_ID or msg.chat_id == ADMIN_ID or admin_esperando_dias.get("chat") == msg.chat_id or admin_esperando_dias.get("user") == user.id)
-    if es_admin:
-        texto_raw = (getattr(msg, "text", "") or "").strip()
-        reply_txt = ""
-        rm = getattr(msg, "reply_to_message", None)
-        if rm:
-            reply_txt = getattr(rm, "text", "") or getattr(rm, "caption", "") or ""
-        async def resp(t):
-            await msg.reply_text(t)
-        await manejar_mensaje_admin(context, user, msg.chat_id, texto_raw, reply_txt, resp)
+    if user.id == ADMIN_ID:
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
     if getattr(user, "username", None):
@@ -623,26 +650,9 @@ async def recibir_business(update, context):
     if not bm:
         return
     user = getattr(bm, "from_user", None)
-    if not user:
+    if not user or user.id == ADMIN_ID:
         return
     bc_id = getattr(bm, "business_connection_id", None)
-    # --- ARREGLO CLAVE: YA NO IGNORAMOS AL ADMIN AQUÍ ---
-    # Si eres tú quien le escribe al bot, también se procesa como admin
-    es_admin_b = (user.id == ADMIN_ID or admin_esperando_dias.get("user") == user.id or admin_esperando_dias.get("chat") == getattr(bm, "chat_id", None))
-    # En Business, el chat_id del mensaje es el del cliente, pero si el remitente eres tú, lo tratamos como admin
-    if es_admin_b:
-        texto_raw = (getattr(bm, "text", "") or getattr(bm, "caption", "") or "").strip()
-        reply_txt = ""
-        rm = getattr(bm, "reply_to_message", None)
-        if rm:
-            reply_txt = getattr(rm, "text", "") or getattr(rm, "caption", "") or ""
-        async def resp_admin(t):
-            try:
-                await context.bot.send_message(chat_id=ADMIN_ID, text=t)
-            except Exception as e:
-                print(f"Error resp admin business: {e}")
-        await manejar_mensaje_admin(context, user, ADMIN_ID, texto_raw, reply_txt, resp_admin)
-        return
     if not bc_id:
         return
     usuarios.setdefault(user.id, {"nombre": user.first_name, "estado": "menu"})
@@ -680,12 +690,6 @@ def main():
             app.add_handler(BusinessConnectionHandler(recibir_conexion))
         except Exception:
             pass
-    else:
-        from telegram.ext import TypeHandler
-        async def wrapper_business(update, context):
-            if getattr(update, "business_message", None):
-                await recibir_business(update, context)
-        app.add_handler(TypeHandler(Update, wrapper_business, block=False))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("id", cmd_id))
     app.add_handler(CommandHandler("renovar", cmd_renovar))
