@@ -1,5 +1,6 @@
 import os, threading, unicodedata, re
 from datetime import datetime, timedelta, time as dt_time
+from zoneinfo import ZoneInfo
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, TypeHandler
@@ -35,11 +36,17 @@ dias_borrador = {}
 CLABE = "014470140190434923"
 TARJETA = "4915669550533218"
 PP_LINK = "https://www.pay" + "pal.me/soyandiwin"
+REM_LINK = "https://remit.ly/pay/michelleh9002"
 BANCO_NOMBRE = "Sant" + "ander"
 TIENDA_NOMBRE = "OX" + "XO"
 REM_NOMBRE = "Rem" + "itly"
 PP_NOMBRE = "Pay" + "Pal"
 MESES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
+
+ZONA_MEXICO = ZoneInfo("America/Mexico_City")
+CORTE_PROMO = datetime(2026, 12, 25, 0, 0, 0, tzinfo=ZONA_MEXICO)
+def en_promo():
+    return datetime.now(ZONA_MEXICO) < CORTE_PROMO
 
 def formatear_fecha(f):
     return f"{f.day} de {MESES_ES[f.month-1].lower()} de {f.year}"
@@ -90,15 +97,30 @@ def mensaje_ya_eres_vip(dias, fecha_texto, texto_link, es_reenvio=False):
 
 Mich Ivy 💋"""
 
-TEXTO_INFO_GENERAL = "💕 ¡Holaaa, amor! 💕\n\n🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes.\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n💋 ¡Te espero en mi VIP! 💕"
-TEXTO_PAGOS_MEXICO = "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\nSolo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: $200 MXN\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: $200 MXN"
-TEXTO_PAGOS_USA = "🇺🇸 MÉTODOS DE PAGO - USA\n\nSolo para Grupo VIP.\n\n━━━━━━━━━━━━━━\n\n💸 1. " + REM_NOMBRE + "\n\nEscribe la palabra " + REM_NOMBRE + " y Mich Ivy te pasa personalmente los datos.\n\n💰 Grupo VIP: $15 USD\n\n━━━━━━━━━━━━━━\n\n💳 2. " + PP_NOMBRE + "\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: $17 USD\n\n✨ Precios finales con comisión incluida.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
+def texto_info_general():
+    if en_promo():
+        linea_precio = "🔥 PROMO hasta el 24 a las 11:59 PM 🔥\n🎀 GRUPO VIP — $100 MXN / $7 USD\n🌸 Acceso por 1 mes. Precio normal $200 MXN / $15 USD."
+    else:
+        linea_precio = "🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes."
+    return "💕 ¡Holaaa, amor! 💕\n\n" + linea_precio + "\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n🎀 VENTA DE TANGAS USADAS 🎀\n\n🇲🇽 México: $900 MXN\n🇺🇸 USA: $130 USD\n\n📦 ¡Envío incluido!\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
+
+def texto_pagos_mexico():
+    precio = "$100 MXN" if en_promo() else "$200 MXN"
+    promo = "🔥 PROMO hasta el 24 a las 11:59 PM 🔥\n\n" if en_promo() else ""
+    return "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\n" + promo + "Solo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: " + BANCO_NOMBRE + "\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>" + CLABE + "</code>\n\n💰 Grupo VIP: " + precio + "\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN " + TIENDA_NOMBRE + "\n\n🔢 Tarjeta - Toca para copiar:\n<code>" + TARJETA + "</code>\n\n💰 Grupo VIP: " + precio
+
+def texto_pagos_usa():
+    if en_promo():
+        precio_rem = "$7 USD"; precio_pp = "$9 USD"; promo = "🔥 PROMO hasta el 24 a las 11:59 PM hora México 🔥\n\n"
+    else:
+        precio_rem = "$15 USD"; precio_pp = "$17 USD"; promo = ""
+    return "🇺🇸 MÉTODOS DE PAGO - USA\n\n" + promo + "Solo para Grupo VIP.\n\n━━━━━━━━━━━━━━\n\n💸 1. " + REM_NOMBRE + "\n\n🔗 " + REM_LINK + "\n\n💰 Grupo VIP: " + precio_rem + "\n\n━━━━━━━━━━━━━━\n\n💳 2. " + PP_NOMBRE + "\n\n🔗 " + PP_LINK + "\n\n💰 Grupo VIP: " + precio_pp + "\n\n✨ Precios finales con comisión incluida.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
+
 TEXTO_RENOVAR_CLIENTE = "💕 ¡Claro que sí, amor! ¡Vamos a renovar tu VIP! 💖\n\nTe mando de nuevo mis métodos de pago, es lo mismo que la primera vez. 🎀\n\nDespués de pagar, manda tu comprobante aquí mismo y Mich te vuelve a agregar. 💋"
 TEXTO_LINK_CLIENTE = "💕 ¡Claro que sí, amor! 💖\n\nYa le avisé a Mich Ivy que se te venció tu enlace sin usarlo. 🎀\n\n✨ En breve te manda uno nuevo, no tienes que pagar otra vez porque tú ya pagaste.\n\n💋 ¡Gracias por avisarme!"
 TEXTO_MENU_REINTEGRACION = "💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago del Grupo VIP y obtener los datos para realizar tu compra.\n\n🔄 “Renovar”\nSi ya fuiste VIP y se te venció tu mes, escribe RENOVAR para volver a entrar.\n\n🔗 “Link”\nSi ya pagaste pero se te venció tu enlace sin usarlo, escribe LINK para que te mandemos uno nuevo.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
 TEXTO_AYUDA_LISTO = "💕 ¡Listo, amor! 💖\n\nMich Ivy ya fue notificada de tu pregunta y te responderá personalmente en cuanto esté disponible. 🎀\n\n✨ Gracias por tu paciencia y por esperar un poquito.\n\n💋 ¡En breve estaremos contigo!"
 TEXTO_ENCUENTROS = "💕 ¡Hola, amor! 💖\n\nGracias por tu interés, pero quiero aclararte que:\n\n🚫 No realizo encuentros personales.\n🚫 No ofrezco servicios de escort.\n🚫 No realizo videollamadas.\n\n🎀 Mi contenido es exclusivamente digital y está disponible a través de mi Grupo VIP.\n\n¡Gracias por comprenderlo! 💋💕"
-TEXTO_REMITLY_INFO = "💕 ¡Perfecto, amor! 💖\n\nMich Ivy ya recibió tu solicitud. 🎀\n\n💸 En breve te enviará personalmente los datos necesarios para realizar tu pago a través de " + REM_NOMBRE + ".\n\n✨ ¡Gracias por tu paciencia! 💋"
 TEXTO_TANGAS_INFO = "🎀 ¡Claro que sí, amor! 💕\n\nLo de las tanguitas lo ve Mich Ivy personalmente, no es por el Grupo VIP.\n\n💌 Escríbele a Mich con tu pregunta y ella te atiende, te muestra las disponibles y te pasa los datos de envío.\n\n✨ Si lo que quieres es entrar al Grupo VIP, escribe “PAGAR” y te mando los métodos de pago del VIP."
 TEXTO_COMPROBANTE_RECIBIDO = "💕 ¡Comprobante recibido, amor! 💖\n\nTu pago ha sido recibido correctamente. 🎀\n\n✨ En breve, Mich Ivy te agregará personalmente al Grupo VIP para que puedas disfrutar de todo el contenido exclusivo. 😈💋\n\n¡Gracias por tu compra! 💕"
 TEXTO_COMPROBANTE_TANGA = "💕 ¡Comprobante recibido, amor! 💖\n\nMich Ivy ya lo recibió. 🎀\n\n✨ Ella te va a atender personalmente para lo de tu pedido, no es por el Grupo VIP.\n\n¡Gracias, amor! 💋"
@@ -202,7 +224,7 @@ async def start(update, context):
     usuarios[user.id]["nombre"] = user.first_name
     if getattr(user, "username", None):
         usuarios[user.id]["username"] = user.username
-    await enviar_seguro(msg.bot, msg.chat_id, TEXTO_INFO_GENERAL, None)
+    await enviar_seguro(msg.bot, msg.chat_id, texto_info_general(), None)
 
 async def cmd_ping(update, context):
     if update.message:
@@ -372,7 +394,6 @@ async def reenviar_link_vip(context, target_id, query=None):
 async def hacer_vencimiento(bot, target_id):
     datos = vip_activos.get(target_id)
     if not datos: return
-    # Rescatar el bc_id de donde se compró, para que el vencido llegue por tu chat de Mich
     bc_id = datos.get("bc_id") or usuarios.get(target_id, {}).get("bc_id")
     if bc_id:
         usuarios.setdefault(target_id, {})["bc_id"] = bc_id
@@ -385,7 +406,6 @@ async def hacer_vencimiento(bot, target_id):
         except Exception as e: print(f"Ban: {e}")
         try: await bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
         except Exception as e: print(f"Unban: {e}")
-        # ESTE ES EL ARREGLO: antes iba por el bot, ahora va por tu chat de Mich si ahí compró
         await enviar_a_cliente_bot(bot, target_id, TEXTO_VENCIDO)
         await enviar_seguro(bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
@@ -408,7 +428,7 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
     usuarios[uid]["nombre"] = nombre
     if bc_id: usuarios[uid]["bc_id"] = bc_id
     if es_sticker:
-        await responder_func(TEXTO_INFO_GENERAL, None)
+        await responder_func(texto_info_general(), None)
         return
     if "ayuda" in texto_norm or "ayudar" in texto_norm or "duda" in texto_norm or "pregunta" in texto_norm:
         usuarios[uid]["estado"] = "ayuda"
@@ -435,13 +455,12 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
         usuarios[uid]["ultimo_tema"] = "vip"; usuarios[uid]["estado"] = "vip_renovar"
         await avisar_admin(context, uid, nombre, "🔄 QUIERE RENOVAR - VIP", f"usuario: {texto} - Quiere renovar su suscripción.", photo_file_id=photo_file_id, es_vip_pago=True)
         await responder_func(TEXTO_RENOVAR_CLIENTE, None)
-        await responder_func(TEXTO_PAGOS_MEXICO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(texto_pagos_mexico(), None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(texto_pagos_usa(), None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         return
     if "remitly" in texto_norm or "remitli" in texto_norm or "remit" in texto_norm:
-        usuarios[uid]["estado"] = "espera_comprobante_remitly"
-        await avisar_admin(context, uid, nombre, "💸 " + REM_NOMBRE + " - VIP", f"usuario: {texto}", photo_file_id=photo_file_id, es_vip_pago=False)
-        await responder_func(TEXTO_REMITLY_INFO, None)
+        usuarios[uid]["ultimo_tema"] = "vip"; usuarios[uid]["estado"] = "espera_comprobante_remitly"
+        await responder_func(texto_pagos_usa(), None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         return
     if contiene(texto_norm, ["encuentro", "vernos", "ver nos", "salir", "cita", "hotel", "motel", "en persona", "videollamada", "video llamada", "videollamadas", "escort", "scort", "servicio", "sexo en vivo", "llamada"]):
         await responder_func(TEXTO_ENCUENTROS, None)
@@ -455,12 +474,12 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
             await responder_func(TEXTO_TANGAS_INFO, None)
             return
         usuarios[uid]["ultimo_tema"] = "vip"; usuarios[uid]["estado"] = "vip"
-        await responder_func(TEXTO_PAGOS_MEXICO, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        await responder_func(TEXTO_PAGOS_USA, None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(texto_pagos_mexico(), None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await responder_func(texto_pagos_usa(), None, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
         return
     if contiene(texto_norm, ["grupo vip", "contenido vip", "informacion", "info", "vip", "precio", "cuanto cuesta", "cuanto vale", "que incluye", "que trae", "que hay", "quiero info", "dame info", "inf", "hola", "hi", "hello", "buenas", "menu", "start", "informe", "informacion grupo vip"]):
         usuarios[uid]["ultimo_tema"] = "vip"
-        await responder_func(TEXTO_INFO_GENERAL, None)
+        await responder_func(texto_info_general(), None)
         return
     await responder_func(TEXTO_MENU_REINTEGRACION, None)
     return
