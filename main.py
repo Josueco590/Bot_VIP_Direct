@@ -5,7 +5,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters, TypeHandler
 from telegram.constants import ParseMode
 
-# ARREGLO: Si tu version no tiene BusinessMessageHandler, no tumba el bot, usa TypeHandler
 try:
     from telegram.ext import BusinessMessageHandler
     TIENE_BUSINESS = True
@@ -114,17 +113,19 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         except Exception as e:
             print(f"Error enviar: {e}")
 
-async def enviar_a_cliente(context, target_id, texto, **kwargs):
-    # Si el cliente te escribió por tu chat personal de Mich, va por ahí. Si no, va por el bot.
+async def enviar_a_cliente_bot(bot, target_id, texto, **kwargs):
     bc_id = usuarios.get(target_id, {}).get("bc_id")
     if bc_id:
         try:
-            await context.bot.send_message(chat_id=target_id, text=texto, business_connection_id=bc_id, **kwargs)
+            await bot.send_message(chat_id=target_id, text=texto, business_connection_id=bc_id, **kwargs)
             return True
         except Exception as e:
             print(f"No se pudo por business, mando por bot: {e}")
-    await enviar_seguro(context.bot, target_id, texto, None, **kwargs)
+    await enviar_seguro(bot, target_id, texto, None, **kwargs)
     return False
+
+async def enviar_a_cliente(context, target_id, texto, **kwargs):
+    return await enviar_a_cliente_bot(context.bot, target_id, texto, **kwargs)
 
 async def obtener_username(context, user_id):
     u = usuarios.get(user_id, {}).get("username")
@@ -301,12 +302,12 @@ async def agregar_vip(context, target_id, dias, query=None):
     try:
         link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"VIP {target_id} {dias}d")
         texto_link = link_obj.invite_link
-        vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias}
+        vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
     except Exception as e:
         print(f"Error link: {e}")
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
-        vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias}
+        vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
     await enviar_a_cliente(context, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, False), disable_web_page_preview=True)
     texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
     if error_link: texto_confirm += f"\n⚠️ OJO link falló: {error_link}"
@@ -371,6 +372,10 @@ async def reenviar_link_vip(context, target_id, query=None):
 async def hacer_vencimiento(bot, target_id):
     datos = vip_activos.get(target_id)
     if not datos: return
+    # Rescatar el bc_id de donde se compró, para que el vencido llegue por tu chat de Mich
+    bc_id = datos.get("bc_id") or usuarios.get(target_id, {}).get("bc_id")
+    if bc_id:
+        usuarios.setdefault(target_id, {})["bc_id"] = bc_id
     link_viejo = datos.get("link")
     try:
         if link_viejo:
@@ -380,7 +385,8 @@ async def hacer_vencimiento(bot, target_id):
         except Exception as e: print(f"Ban: {e}")
         try: await bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
         except Exception as e: print(f"Unban: {e}")
-        await enviar_seguro(bot, target_id, TEXTO_VENCIDO, None)
+        # ESTE ES EL ARREGLO: antes iba por el bot, ahora va por tu chat de Mich si ahí compró
+        await enviar_a_cliente_bot(bot, target_id, TEXTO_VENCIDO)
         await enviar_seguro(bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
     except Exception as e:
