@@ -70,7 +70,7 @@ def texto_dias(d):
 # ===== MEMORIA SUPABASE =====
 def _sb_peticion(metodo, ruta, datos=None):
     if not SUPABASE_KEY:
-        print("SUPABASE_KEY no puesta en Render, no guardo")
+        print("SUPABASE_KEY no puesta en Render, no guardo", flush=True)
         return None
     url = f"{SUPABASE_URL}/rest/v1/{ruta}"
     cuerpo = json.dumps(datos).encode() if datos is not None else None
@@ -84,7 +84,7 @@ def _sb_peticion(metodo, ruta, datos=None):
             texto = r.read().decode()
             return json.loads(texto) if texto else []
     except Exception as e:
-        print(f"Error Supabase {metodo} {ruta}: {e}")
+        print(f"Error Supabase {metodo} {ruta}: {e}", flush=True)
         return None
 
 async def guardar_vip_supabase(target_id):
@@ -112,7 +112,7 @@ async def borrar_vip_supabase(target_id):
 async def cargar_vip_supabase(app):
     filas = await asyncio.to_thread(_sb_peticion, "GET", "vip_activos?select=*", None)
     if not filas:
-        print("Supabase: sin VIP guardados o sin clave")
+        print("Supabase: sin VIP guardados o sin clave", flush=True)
         return 0
     ahora = datetime.now(timezone.utc)
     cargados = 0
@@ -132,8 +132,8 @@ async def cargar_vip_supabase(app):
                 app.job_queue.run_once(expirar_vip, when=segundos, data=uid, name=f"exp_{uid}")
             cargados += 1
         except Exception as e:
-            print(f"Error cargando VIP {fila}: {e}")
-    print(f"Supabase: {cargados} VIP cargados")
+            print(f"Error cargando VIP {fila}: {e}", flush=True)
+    print(f"Supabase: {cargados} VIP cargados", flush=True)
     return cargados
 # ===== FIN MEMORIA =====
 
@@ -208,7 +208,7 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
         try:
             await bot.send_message(chat_id=chat_id, text=texto, reply_markup=markup, **kwargs)
         except Exception as e:
-            print(f"Error enviar: {e}")
+            print(f"Error enviar: {e}", flush=True)
 
 async def enviar_a_cliente_bot(bot, target_id, texto, **kwargs):
     bc_id = usuarios.get(target_id, {}).get("bc_id") or vip_activos.get(target_id, {}).get("bc_id")
@@ -217,7 +217,7 @@ async def enviar_a_cliente_bot(bot, target_id, texto, **kwargs):
             await bot.send_message(chat_id=target_id, text=texto, business_connection_id=bc_id, **kwargs)
             return True
         except Exception as e:
-            print(f"No se pudo por business, mando por bot: {e}")
+            print(f"No se pudo por business, mando por bot: {e}", flush=True)
     await enviar_seguro(bot, target_id, texto, None, **kwargs)
     return False
 
@@ -234,7 +234,7 @@ async def obtener_username(context, user_id):
             usuarios.setdefault(user_id, {})["username"] = username
             return username
     except Exception as e:
-        print(f"No username: {e}")
+        print(f"No username: {e}", flush=True)
     return None
 
 async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_file_id=None, es_vip_pago=False, es_link=False):
@@ -265,7 +265,7 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
                     await context.bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=texto_final, reply_markup=kb)
                     return
                 except Exception as e:
-                    print(f"Error foto: {e}")
+                    print(f"Error foto: {e}", flush=True)
             await enviar_seguro(context.bot, ADMIN_ID, texto_final, kb)
         else:
             texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
@@ -277,7 +277,7 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
                     pass
             await enviar_seguro(context.bot, ADMIN_ID, texto_final, None)
     except Exception as e:
-        print(f"Error avisar admin: {e}")
+        print(f"Error avisar admin: {e}", flush=True)
 
 async def editar_pantalla_dias(q, target, borrador):
     txt = texto_dias_pantalla(target, borrador)
@@ -288,7 +288,7 @@ async def editar_pantalla_dias(q, target, borrador):
         else:
             await q.edit_message_text(txt, reply_markup=kb)
     except Exception as e:
-        print(f"Editar dias fallo, mando nuevo: {e}")
+        print(f"Editar dias fallo, mando nuevo: {e}", flush=True)
         try:
             await q.message.delete()
         except Exception:
@@ -296,7 +296,7 @@ async def editar_pantalla_dias(q, target, borrador):
         try:
             await q.message.reply_text(txt, reply_markup=kb)
         except Exception as e2:
-            print(f"Reenviar dias fallo: {e2}")
+            print(f"Reenviar dias fallo: {e2}", flush=True)
 
 async def start(update, context):
     msg = update.message
@@ -347,7 +347,7 @@ async def cmd_registrar(update, context):
             segundos = max(1, int((fin_mex - datetime.now(ZONA_MEXICO)).total_seconds()))
             context.job_queue.run_once(expirar_vip, when=segundos, data=target, name=f"exp_{target}")
     except Exception as e:
-        print(e)
+        print(e, flush=True)
     aviso = "💾 Guardado en Supabase ✅" if guardado else "⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame"
     await msg.reply_text(f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin_mex)} {fin_mex.strftime('%I:%M %p')} hora México\n{aviso}\nSin cobrarle ni mandarle link.")
 
@@ -357,7 +357,7 @@ async def botones(update, context):
     try: await q.answer()
     except Exception: pass
     data = q.data or ""
-    print(f"CALLBACK: {data} de {q.from_user.id}")
+    print(f"CALLBACK: {data} de {q.from_user.id}", flush=True)
     try:
         if data.startswith("dias_d_"):
             parts = data.split("_")
@@ -430,7 +430,7 @@ async def botones(update, context):
             await agregar_vip(context, target, 30, q)
             return
     except Exception as e:
-        print(f"Error botones: {e}")
+        print(f"Error botones: {e}", flush=True)
         try: await enviar_seguro(context.bot, q.message.chat_id, f"❌ Error botón: {e}", None)
         except Exception: pass
 
@@ -447,7 +447,7 @@ async def agregar_vip(context, target_id, dias, query=None):
         texto_link = link_obj.invite_link
         vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
     except Exception as e:
-        print(f"Error link: {e}")
+        print(f"Error link: {e}", flush=True)
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
@@ -463,7 +463,7 @@ async def agregar_vip(context, target_id, dias, query=None):
             else:
                 await query.edit_message_text(texto_confirm)
         except Exception as e:
-            print(f"edit fallo: {e}")
+            print(f"edit fallo: {e}", flush=True)
             await enviar_seguro(context.bot, query.message.chat_id, texto_confirm, None)
     else:
         await enviar_seguro(context.bot, ADMIN_ID, texto_confirm, None)
@@ -475,7 +475,7 @@ async def agregar_vip(context, target_id, dias, query=None):
             except Exception: pass
             context.job_queue.run_once(expirar_vip, when=dias*24*3600, data=target_id, name=f"exp_{target_id}")
     except Exception as e:
-        print(e)
+        print(e, flush=True)
 
 async def reenviar_link_vip(context, target_id, query=None):
     datos = vip_activos.get(target_id)
@@ -525,17 +525,17 @@ async def hacer_vencimiento(bot, target_id):
     try:
         if link_viejo:
             try: await bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=link_viejo)
-            except Exception as e: print(f"No revocar: {e}")
+            except Exception as e: print(f"No revocar: {e}", flush=True)
         try: await bot.ban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
-        except Exception as e: print(f"Ban: {e}")
+        except Exception as e: print(f"Ban: {e}", flush=True)
         try: await bot.unban_chat_member(chat_id=GROUP_VIP_ID, user_id=target_id)
-        except Exception as e: print(f"Unban: {e}")
+        except Exception as e: print(f"Unban: {e}", flush=True)
         await enviar_a_cliente_bot(bot, target_id, TEXTO_VENCIDO)
         await enviar_seguro(bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
         await borrar_vip_supabase(target_id)
     except Exception as e:
-        print(f"Error vencimiento: {e}")
+        print(f"Error vencimiento: {e}", flush=True)
 
 async def expirar_vip(context):
     await hacer_vencimiento(context.bot, context.job.data)
@@ -633,7 +633,7 @@ async def recibir_mensaje(update, context):
         try: await msg.reply_text(texto_resp, parse_mode=pm, reply_markup=None, **kw)
         except Exception:
             try: await msg.reply_text(texto_resp, reply_markup=None, **kw)
-            except Exception as e: print(e)
+            except Exception as e: print(e, flush=True)
     await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(fotos), responder, es_sticker=es_sticker, photo_file_id=photo_file_id)
 
 async def recibir_business(update, context):
@@ -657,7 +657,7 @@ async def recibir_business(update, context):
         try: await context.bot.send_message(chat_id=user.id, text=texto_resp, parse_mode=pm, reply_markup=None, business_connection_id=bc_id, **kw)
         except Exception:
             try: await context.bot.send_message(chat_id=user.id, text=texto_resp, reply_markup=None, business_connection_id=bc_id, **kw)
-            except Exception as e: print(f"Error responder business: {e}")
+            except Exception as e: print(f"Error responder business: {e}", flush=True)
     await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(fotos), responder, es_sticker=es_sticker, photo_file_id=photo_file_id, bc_id=bc_id)
 
 async def al_iniciar(app):
@@ -665,17 +665,23 @@ async def al_iniciar(app):
     try:
         cargados = await cargar_vip_supabase(app)
     except Exception as e:
-        print(f"No pude cargar Supabase: {e}")
+        print(f"No pude cargar Supabase: {e}", flush=True)
     aviso_clave = "" if SUPABASE_KEY else "\n⚠️⚠️ FALTA SUPABASE_KEY EN RENDER, NO SE ESTÁ GUARDANDO NADA ⚠️⚠️"
     try:
         await app.bot.send_message(chat_id=ADMIN_ID, text=f"✅ Bot reiniciado y vivo - ya responde\n💾 VIP en memoria: {cargados}{aviso_clave}")
     except Exception as e:
-        print(f"No pude avisar reinicio: {e}")
+        print(f"No pude avisar reinicio: {e}", flush=True)
 
 def main():
     threading.Thread(target=run_web, daemon=True).start()
     app = Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
+    # PRIMERO botones y comandos, AL FINAL business. No cambiar el orden.
     app.add_handler(CallbackQueryHandler(botones))
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("ping", cmd_ping))
+    app.add_handler(CommandHandler("lista", cmd_lista))
+    app.add_handler(CommandHandler("registrar", cmd_registrar))
+    app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     if TIENE_BUSINESS:
         app.add_handler(BusinessMessageHandler(recibir_business))
         if TIENE_CONEXION:
@@ -688,17 +694,12 @@ def main():
             if getattr(update, "business_message", None):
                 await recibir_business(update, context)
         app.add_handler(TypeHandler(Update, wrapper_business))
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("ping", cmd_ping))
-    app.add_handler(CommandHandler("lista", cmd_lista))
-    app.add_handler(CommandHandler("registrar", cmd_registrar))
-    app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     try:
         if getattr(app, "job_queue", None):
             app.job_queue.run_daily(revision_diaria, time=dt_time(hour=6, minute=0, second=0), name="revision_diaria")
     except Exception as e:
-        print(f"No revision: {e}")
-    print("Bot VIP Directo - Live")
+        print(f"No revision: {e}", flush=True)
+    print("Bot VIP Directo - Live", flush=True)
     app.run_polling(allowed_updates=["message", "business_message", "business_connection", "edited_business_message", "callback_query"])
 
 if __name__ == "__main__":
