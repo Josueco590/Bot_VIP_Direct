@@ -338,7 +338,6 @@ async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es
   await responder(TEXTO_LINK_CLIENTE,None);return
  if contiene(t,["renovar","renovacion","renovo","renue","quiero renovar","renovar vip"]):
   usuarios[uid]["ultimo_tema"]="vip";usuarios[uid]["estado"]="vip_renovar"
-  await avisar_admin(context,uid,nombre,"🔄 QUIERE RENOVAR - VIP",f"usuario: {texto} - Quiere renovar su suscripción.",photo_file_id=photo_file_id,es_vip_pago=True)
   await responder(TEXTO_RENOVAR_CLIENTE,None)
   await responder(texto_pagos_mexico(),None,parse_mode=ParseMode.HTML,disable_web_page_preview=True)
   await responder(texto_pagos_usa(),None,parse_mode=ParseMode.HTML,disable_web_page_preview=True);return
