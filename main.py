@@ -26,8 +26,12 @@ PP_LINK="https://www.pay"+"pal.me/soyandiwin";REM_LINK="https://remit.ly/pay/mic
 BANCO_NOMBRE="Sant"+"ander";TIENDA_NOMBRE="OX"+"XO";REM_NOMBRE="Rem"+"itly";PP_NOMBRE="Pay"+"Pal"
 MESES_ES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
 ZONA_MEXICO=ZoneInfo("America/Mexico_City")
-CORTE_PROMO=datetime(2026,12,25,0,0,0,tzinfo=ZONA_MEXICO)
+CORTE_PROMO=datetime(2026,12,25,1,0,0,tzinfo=ZONA_MEXICO)
+INICIO_ULTIMA_HORA=datetime(2026,12,25,0,0,0,tzinfo=ZONA_MEXICO)
 def en_promo(): return datetime.now(ZONA_MEXICO)<CORTE_PROMO
+def en_ultima_hora(): return INICIO_ULTIMA_HORA<=datetime.now(ZONA_MEXICO)<CORTE_PROMO
+def aviso_promo():
+ return "🔥🚨 ¡ÚLTIMA HORA DE PROMO! 🚨🔥\n⏰ Se acaba hoy a las 12:59 AM, después regresa a precio normal.\n\n" if en_ultima_hora() else "🔥 PROMO hasta el 25 a las 12:59 AM 🔥\n\n"
 def formatear_fecha(f):
  if f.tzinfo is not None: f=f.astimezone(ZONA_MEXICO)
  return f"{f.day} de {MESES_ES[f.month-1].lower()} de {f.year}"
@@ -88,27 +92,29 @@ def mensaje_ya_eres_vip(dias,fecha,link,reenvio=False):
  titulo="🎉 ¡YUJUU, AMOR! ¡Ya eres VIP! 😈💋" if not reenvio else "🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋"
  return f"{titulo}\n\n💕 Tienes {texto_dias(dias)} para disfrutar de todo mi contenido exclusivo.\n\n📅 Tu VIP vence el {fecha}.\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋"
 def texto_info_general():
- linea="🔥 PROMO hasta el 24 a las 11:59 PM 🔥\n🎀 GRUPO VIP — $100 MXN / $7 USD\n🌸 Acceso por 1 mes. Precio normal $200 MXN / $15 USD." if en_promo() else "🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes."
+ linea=(aviso_promo()+"🎀 GRUPO VIP — $100 MXN / $7 USD\n🌸 Acceso por 1 mes. Precio normal $200 MXN / $15 USD.") if en_promo() else "🎀 GRUPO VIP — $200 MXN / $15 USD\n🌸 Acceso por 1 mes."
  return "💕 ¡Holaaa, amor! 💕\n\n"+linea+"\n\n¿Qué incluye mi Grupo VIP? ⭐️\n\n💋 Videos de sexo oral\n🍑 Videos de sexo anal\n🔥 Videos cogiendo\n💕 Videos de colaboraciones\n🎀 Fotos en lencería\n❤️‍🔥 Fotos sin censura\n🔴 Lives en vivo\n\n✨ ¡Y MUCHO MÁS!\n\n😍 Más de 100 videos y 400 fotografías disponibles para disfrutar.\n\n💎 Contenido exclusivo y actualizaciones constantes para que siempre tengas algo nuevo que ver.\n\n━━━━━━━━━━━━━━\n\n🎀 VENTA DE TANGAS USADAS 🎀\n\n🇲🇽 México: $900 MXN\n🇺🇸 USA: $130 USD\n\n📦 ¡Envío incluido!\n\n━━━━━━━━━━━━━━\n\n💌 ¿QUIERES UNIRTE?\n\n👉 Escribe la palabra “PAGAR” para recibir mis métodos de pago. 💖\n\n⚠️ IMPORTANTE:\n🚫 NO REALIZO ENCUENTROS.\n🚫 NO HAGO VIDEOLLAMADAS.\n\n💋 Gracias por tu interés, amor. ¡Te espero en mi VIP! 💕"
 def texto_pagos_mexico():
- precio="$100 MXN" if en_promo() else "$200 MXN";promo="🔥 PROMO hasta el 24 a las 11:59 PM 🔥\n\n" if en_promo() else ""
+ precio="$100 MXN" if en_promo() else "$200 MXN";promo=aviso_promo() if en_promo() else ""
  return "💖 ¡MÉTODOS DE PAGO - MÉXICO! 💖\n\n"+promo+"Solo para Grupo VIP, amor. 💋\n\n━━━━━━━━━━━━━━\n\n💳 1. TRANSFERENCIA\n\n🏦 Banco: "+BANCO_NOMBRE+"\n👤 Beneficiario: Michelle Heras\n📝 Concepto: Tu usuario de Telegram\n\n🔢 CLABE - Toca para copiar:\n<code>"+CLABE+"</code>\n\n💰 Grupo VIP: "+precio+"\n\n━━━━━━━━━━━━━━\n\n📍 2. EFECTIVO EN "+TIENDA_NOMBRE+"\n\n🔢 Tarjeta - Toca para copiar:\n<code>"+TARJETA+"</code>\n\n💰 Grupo VIP: "+precio
 def texto_pagos_usa():
- if en_promo(): pr,pp,promo="$7 USD","$9 USD","🔥 PROMO hasta el 24 a las 11:59 PM hora México 🔥\n\n"
+ if en_promo(): pr,pp,promo="$7 USD","$9 USD",aviso_promo().replace("12:59 AM","12:59 AM hora México")
  else: pr,pp,promo="$15 USD","$17 USD",""
  return "🇺🇸 MÉTODOS DE PAGO - USA\n\n"+promo+"Solo para Grupo VIP.\n\n━━━━━━━━━━━━━━\n\n💸 1. "+REM_NOMBRE+"\n\n🔗 "+REM_LINK+"\n\n💰 Grupo VIP: "+pr+"\n\n━━━━━━━━━━━━━━\n\n💳 2. "+PP_NOMBRE+"\n\n🔗 "+PP_LINK+"\n\n💰 Grupo VIP: "+pp+"\n\n✨ Precios finales con comisión incluida.\n\n━━━━━━━━━━━━━━\n\n💌 DESPUÉS DE PAGAR:\n\n1. 💖 Escribe “YA PAGUÉ”\n2. 📸 Manda foto de tu comprobante aquí mismo\n3. 🎀 Espera la confirmación\n\n💋 Gracias por apoyar mi contenido, amor."
 TEXTO_RENOVAR_CLIENTE="💕 ¡Claro que sí, amor! ¡Vamos a renovar tu VIP! 💖\n\nTe mando de nuevo mis métodos de pago, es lo mismo que la primera vez. 🎀\n\nDespués de pagar, manda tu comprobante aquí mismo y Mich te vuelve a agregar. 💋"
 TEXTO_LINK_CLIENTE="💕 ¡Claro que sí, amor! 💖\n\nYa le avisé a Mich Ivy que se te venció tu enlace sin usarlo. 🎀\n\n✨ En breve te manda uno nuevo, no tienes que pagar otra vez porque tú ya pagaste.\n\n💋 ¡Gracias por avisarme!"
-TEXTO_MENU_REINTEGRACION="💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte y hacer todo más fácil.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 “Información VIP”\nPara conocer todo lo que incluye mi Grupo VIP, precios y contenido exclusivo.\n\n💳 “Pagar”\nPara consultar mis métodos de pago del Grupo VIP y obtener los datos para realizar tu compra.\n\n🔄 “Renovar”\nSi ya fuiste VIP y se te venció tu mes, escribe RENOVAR para volver a entrar.\n\n🔗 “Link”\nSi ya pagaste pero se te venció tu enlace sin usarlo, escribe LINK para que te mandemos uno nuevo.\n\n💌 “Ayuda + tu pregunta”\n¿Tienes alguna otra duda, necesitas atención personalizada o quieres tratar algún asunto diferente?\n\n📝 Ejemplo: “Ayuda, ¿puedo comprar contenido individual?”\n\n💕 Escribe tu pregunta y Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n━━━━━━━━━━━━━━\n\n😘 ¡Gracias por escribirme, amor!\n\n🎀 Mich Ivy te espera. 💖"
+TEXTO_MENU_REINTEGRACION="💕 ¡Holaaa, amor! 💖\n\nSoy el asistente virtual de Mich Ivy 🎀 Estoy aquí para ayudarte.\n\n✨ ¿QUÉ INFORMACIÓN BUSCAS?\n\n💎 Información VIP: Descubre qué contenido exclusivo encontrarás en mi Grupo VIP: fotos, videos y mucho más. 🔥\n\n💳 Pagar: Consulta mis métodos de pago y solicita los datos para realizar tu compra.\n\n🔄 Renovar: Si tu suscripción venció, escribe RENOVAR para volver a entrar.\n\n🔗 Link: Si ya pagaste, pero tu enlace venció sin utilizarlo, escribe LINK para solicitar uno nuevo.\n\n💌 Ayuda: Escribe AYUDA + tu pregunta para recibir atención personalizada.\n\n📝 Ejemplo: AYUDA, ¿puedo comprar contenido individual?\n\n💕 Mich Ivy te responderá personalmente en cuanto esté disponible.\n\n🎀 ¡Gracias por escribirme, amor! 😘"
 TEXTO_AYUDA_LISTO="💕 ¡Listo, amor! 💖\n\nMich Ivy ya fue notificada de tu pregunta y te responderá personalmente en cuanto esté disponible. 🎀\n\n✨ Gracias por tu paciencia y por esperar un poquito.\n\n💋 ¡En breve estaremos contigo!"
 TEXTO_ENCUENTROS="💕 ¡Hola, amor! 💖\n\nGracias por tu interés, pero quiero aclararte que:\n\n🚫 No realizo encuentros personales.\n🚫 No ofrezco servicios de escort.\n🚫 No realizo videollamadas.\n\n🎀 Mi contenido es exclusivamente digital y está disponible a través de mi Grupo VIP.\n\n¡Gracias por comprenderlo! 💋💕"
 TEXTO_TANGAS_INFO="🎀 ¡Claro que sí, amor! 💕\n\nLo de las tanguitas lo ve Mich Ivy personalmente, no es por el Grupo VIP.\n\n💌 Escríbele a Mich con tu pregunta y ella te atiende, te muestra las disponibles y te pasa los datos de envío.\n\n✨ Si lo que quieres es entrar al Grupo VIP, escribe “PAGAR” y te mando los métodos de pago del VIP."
-TEXTO_COMPROBANTE_RECIBIDO="💕 ¡Comprobante recibido, amor! 💖\n\nTu pago ha sido recibido correctamente. 🎀\n\n✨ En breve, Mich Ivy te agregará personalmente al Grupo VIP para que puedas disfrutar de todo el contenido exclusivo. 😈💋\n\n¡Gracias por tu compra! 💕"
+TEXTO_COMPROBANTE_RECIBIDO="💕 ¡Comprobante recibido, amor! 💖\n\nTu pago se está verificando. 🎀\n\n✨ En breve, Mich Ivy te confirmará y te agregará personalmente al Grupo VIP para que puedas disfrutar de todo el contenido exclusivo. 😈💋\n\n¡Gracias por tu compra! 💕"
 TEXTO_COMPROBANTE_TANGA="💕 ¡Comprobante recibido, amor! 💖\n\nMich Ivy ya lo recibió. 🎀\n\n✨ Ella te va a atender personalmente para lo de tu pedido, no es por el Grupo VIP.\n\n¡Gracias, amor! 💋"
 TEXTO_VENCIDO="¡Holiii, amor! 💕\n\nTu suscripción VIP ha vencido. 🥺\n\n¿Te gustaría volver a disfrutar de mi contenido exclusivo? 💋\n\n👉 Escribe “RENOVAR” y vuelve a entrar a mi Grupo VIP. 🎀"
 TEXTO_PIDE_COMPROBANTE="💜 ¡Hola, amor! Por favor, envíame tu comprobante de pago para verificarlo y agregarte a mi Grupo VIP. 🥰\n\n¡En cuanto confirme tu pago, te daré acceso a todo mi contenido exclusivo! 💋🎀"
 TEXTO_VERIFICACION="💕 ¡Hola, amor! 💖\n\nTu pago ya está en verificación. 🎀\n\nEn cuanto Mich Ivy lo confirme, te manda tu acceso a mi Grupo VIP. 💋\n\n¡Gracias por tu paciencia, amor! 🥰"
 TEXTO_YA_ADENTRO="💕 ¡Hola, amor! 💖\n\nTú ya estás adentro de mi Grupo VIP. 🎀\n\nTu enlace era de un solo uso, por eso ya no abre otra vez, pero no lo necesitas porque ya entraste.\n\n🔍 Busca “Mich Ivy Grupo VIP” en tus chats, ahí está. 💋\n\n¡Disfruta mi contenido, amor! 🥰"
+TEXTO_LINK_VERIFICACION="💕 ¡Hola, amor! 💖\n\nTu pago aún está en verificación. 🎀\n\n✨ En breve, en cuanto Mich Ivy lo confirme, se te enviará tu link para entrar a mi Grupo VIP. 😈💋\n\n¡Gracias por tu paciencia, amor! 🥰"
+TEXTO_LINK_SIN_PAGO="💕 ¡Hola, amor! 💖\n\nTodavía no tienes un pago registrado para mi Grupo VIP. 🎀\n\n✨ Si quieres entrar, escribe PAGAR y te mando mis métodos de pago. 💋\n\n¡Te espero en mi VIP, amor! 😘"
 async def enviar_seguro(bot,chat_id,texto,markup=None,parse_mode=None,**kw):
  try: await bot.send_message(chat_id=chat_id,text=texto,parse_mode=parse_mode,reply_markup=markup,**kw)
  except Exception:
@@ -294,6 +300,7 @@ async def ya_esta_en_grupo(context,uid):
   m=await context.bot.get_chat_member(chat_id=GROUP_VIP_ID,user_id=uid)
   return getattr(m,"status","") in ("member","administrator","creator","restricted")
  except Exception: return False
+def es_link(t): return t=="link" or contiene(t,["se me vencio el link","vencido el link","vencio mi link","vencio el link","no me sirve el link","link vencido","se vencio mi enlace","mi link vencio","quiero otro link","otro link","link nuevo","no pude entrar link"])
 async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es_sticker=False,photo_file_id=None,bc_id=None):
  t=normalizar(texto)
  usuarios.setdefault(uid,{"nombre":nombre,"estado":"menu","ultimo_tema":"vip"});usuarios[uid]["nombre"]=nombre
@@ -301,6 +308,8 @@ async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es
   usuarios[uid]["bc_id"]=bc_id
   if uid in vip_activos and vip_activos[uid].get("bc_id")!=bc_id:
    vip_activos[uid]["bc_id"]=bc_id;await guardar_vip_supabase(uid)
+ if proceso.get(uid) in ("verificacion","esperando_comprobante") and es_link(t) and not msg_photo:
+  await responder(TEXTO_LINK_VERIFICACION,None);return
  if proceso.get(uid)=="verificacion":
   await responder(TEXTO_VERIFICACION,None);return
  if es_sticker: await responder(texto_info_general(),None);return
@@ -319,9 +328,11 @@ async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es
   usuarios[uid]["estado"]="ayuda"
   await avisar_admin(context,uid,nombre,"🆘 AYUDA",f"usuario: {texto}",photo_file_id=photo_file_id,es_vip_pago=False)
   await responder(TEXTO_AYUDA_LISTO,None);return
- if t=="link" or contiene(t,["se me vencio el link","vencido el link","vencio mi link","vencio el link","no me sirve el link","link vencido","se vencio mi enlace","mi link vencio","quiero otro link","otro link","link nuevo","no pude entrar link"]):
+ if es_link(t):
   if uid in vip_activos and await ya_esta_en_grupo(context,uid):
    await responder(TEXTO_YA_ADENTRO,None);return
+  if uid not in vip_activos:
+   await responder(TEXTO_LINK_SIN_PAGO,None);return
   usuarios[uid]["ultimo_tema"]="vip";usuarios[uid]["estado"]="vip_link"
   await avisar_admin(context,uid,nombre,"🔗 LINK VENCIDO - REENVIAR ACCESO - YA PAGÓ",f"usuario: {texto} - Se le venció su enlace sin usarlo.",photo_file_id=photo_file_id,es_link=True)
   await responder(TEXTO_LINK_CLIENTE,None);return
