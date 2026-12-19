@@ -1,5 +1,6 @@
-import os, threading, unicodedata, re
-from datetime import datetime, timedelta, time as dt_time
+import os, threading, unicodedata, re, json, asyncio
+import urllib.request, urllib.error
+from datetime import datetime, timedelta, time as dt_time, timezone
 from zoneinfo import ZoneInfo
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -20,6 +21,8 @@ except Exception:
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "8737553272"))
 GROUP_VIP_ID = int(os.environ.get("GROUP_VIP_ID", "-1002176820843"))
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://rzfcxaxzjlisnxhfcqiw.supabase.co").rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
 
 app_web = Flask(__name__)
 @app_web.route("/")
@@ -49,6 +52,8 @@ def en_promo():
     return datetime.now(ZONA_MEXICO) < CORTE_PROMO
 
 def formatear_fecha(f):
+    if f.tzinfo is not None:
+        f = f.astimezone(ZONA_MEXICO)
     return f"{f.day} de {MESES_ES[f.month-1].lower()} de {f.year}"
 def normalizar(s):
     if not s: return ""
@@ -61,6 +66,76 @@ def contiene(t, palabras):
     return any(p in t for p in palabras)
 def texto_dias(d):
     return "1 día" if d==1 else f"{d} días"
+
+# ===== MEMORIA SUPABASE =====
+def _sb_peticion(metodo, ruta, datos=None):
+    if not SUPABASE_KEY:
+        print("SUPABASE_KEY no puesta en Render, no guardo")
+        return None
+    url = f"{SUPABASE_URL}/rest/v1/{ruta}"
+    cuerpo = json.dumps(datos).encode() if datos is not None else None
+    req = urllib.request.Request(url, data=cuerpo, method=metodo)
+    req.add_header("apikey", SUPABASE_KEY)
+    req.add_header("Authorization", f"Bearer {SUPABASE_KEY}")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Prefer", "resolution=merge-duplicates,return=representation")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            texto = r.read().decode()
+            return json.loads(texto) if texto else []
+    except Exception as e:
+        print(f"Error Supabase {metodo} {ruta}: {e}")
+        return None
+
+async def guardar_vip_supabase(target_id):
+    datos = vip_activos.get(target_id)
+    if not datos or not datos.get("fin"):
+        return False
+    fin = datos["fin"]
+    if fin.tzinfo is None:
+        fin = fin.replace(tzinfo=timezone.utc)
+    fila = {
+        "user_id": target_id,
+        "nombre": usuarios.get(target_id, {}).get("nombre", ""),
+        "vence": fin.astimezone(timezone.utc).isoformat(),
+        "link": datos.get("link"),
+        "bc_id": datos.get("bc_id") or usuarios.get(target_id, {}).get("bc_id"),
+        "dias": datos.get("dias", 30),
+        "actualizado": datetime.now(timezone.utc).isoformat(),
+    }
+    resultado = await asyncio.to_thread(_sb_peticion, "POST", "vip_activos?on_conflict=user_id", fila)
+    return resultado is not None
+
+async def borrar_vip_supabase(target_id):
+    await asyncio.to_thread(_sb_peticion, "DELETE", f"vip_activos?user_id=eq.{target_id}", None)
+
+async def cargar_vip_supabase(app):
+    filas = await asyncio.to_thread(_sb_peticion, "GET", "vip_activos?select=*", None)
+    if not filas:
+        print("Supabase: sin VIP guardados o sin clave")
+        return 0
+    ahora = datetime.now(timezone.utc)
+    cargados = 0
+    for fila in filas:
+        try:
+            uid = int(fila["user_id"])
+            vence = datetime.fromisoformat(str(fila["vence"]).replace("Z", "+00:00"))
+            if vence.tzinfo is None:
+                vence = vence.replace(tzinfo=timezone.utc)
+            vip_activos[uid] = {"fin": vence, "link": fila.get("link"), "dias": fila.get("dias", 30), "bc_id": fila.get("bc_id")}
+            if fila.get("bc_id"):
+                usuarios.setdefault(uid, {})["bc_id"] = fila["bc_id"]
+            if fila.get("nombre"):
+                usuarios.setdefault(uid, {})["nombre"] = fila["nombre"]
+            segundos = max(1, int((vence - ahora).total_seconds()))
+            if getattr(app, "job_queue", None):
+                app.job_queue.run_once(expirar_vip, when=segundos, data=uid, name=f"exp_{uid}")
+            cargados += 1
+        except Exception as e:
+            print(f"Error cargando VIP {fila}: {e}")
+    print(f"Supabase: {cargados} VIP cargados")
+    return cargados
+# ===== FIN MEMORIA =====
 
 def teclado_dias(target, borrador):
     return InlineKeyboardMarkup([
@@ -136,7 +211,7 @@ async def enviar_seguro(bot, chat_id, texto, markup=None, parse_mode=None, **kwa
             print(f"Error enviar: {e}")
 
 async def enviar_a_cliente_bot(bot, target_id, texto, **kwargs):
-    bc_id = usuarios.get(target_id, {}).get("bc_id")
+    bc_id = usuarios.get(target_id, {}).get("bc_id") or vip_activos.get(target_id, {}).get("bc_id")
     if bc_id:
         try:
             await bot.send_message(chat_id=target_id, text=texto, business_connection_id=bc_id, **kwargs)
@@ -167,16 +242,23 @@ async def avisar_admin(context, user_id, nombre, motivo, texto_cliente, photo_fi
         username = await obtener_username(context, user_id)
         if username:
             linea_usuario = f"👤 {nombre} (@{username}) (ID: {user_id})"
-            boton_chat = InlineKeyboardButton("💬 ABRIR CHAT", url=f"https://t.me/{username}")
+            boton_chat = [InlineKeyboardButton("💬 ABRIR CHAT", url=f"https://t.me/{username}")]
         else:
             linea_usuario = f"👤 {nombre} (ID: {user_id})"
-            boton_chat = InlineKeyboardButton("👤 VER PERFIL", url=f"tg://user?id={user_id}")
+            boton_chat = None
         if es_link:
-            kb = InlineKeyboardMarkup([[boton_chat],[InlineKeyboardButton("🔗 REENVIAR LINK - VIP", callback_data=f"reenviar_link_{user_id}")],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")]])
-            await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}", kb)
+            filas = []
+            if boton_chat: filas.append(boton_chat)
+            filas.append([InlineKeyboardButton("🔗 REENVIAR LINK - VIP", callback_data=f"reenviar_link_{user_id}")])
+            filas.append([InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")])
+            await enviar_seguro(context.bot, ADMIN_ID, f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}", InlineKeyboardMarkup(filas))
             return
         if es_vip_pago:
-            kb = InlineKeyboardMarkup([[boton_chat],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")],[InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{user_id}")]])
+            filas = []
+            if boton_chat: filas.append(boton_chat)
+            filas.append([InlineKeyboardButton("✅ AGREGAR 1 MES - VIP", callback_data=f"agregar_1mes_{user_id}")])
+            filas.append([InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP", callback_data=f"agregar_dias_{user_id}")])
+            kb = InlineKeyboardMarkup(filas)
             texto_final = f"🔔 {motivo}\n\n{linea_usuario}\n💬 {texto_cliente}"
             if photo_file_id:
                 try:
@@ -229,6 +311,45 @@ async def start(update, context):
 async def cmd_ping(update, context):
     if update.message:
         await update.message.reply_text("✅ Bot vivo y respondiendo")
+
+async def cmd_lista(update, context):
+    msg = update.message
+    if not msg or msg.from_user.id != ADMIN_ID: return
+    if not vip_activos:
+        await msg.reply_text("📋 No hay VIP guardados en memoria.")
+        return
+    lineas = [f"📋 VIP guardados: {len(vip_activos)}", ""]
+    for uid, datos in sorted(vip_activos.items(), key=lambda x: x[1].get("fin") or datetime.now(timezone.utc)):
+        nombre = usuarios.get(uid, {}).get("nombre", "")
+        fin = datos.get("fin")
+        fecha = formatear_fecha(fin) if fin else "sin fecha"
+        hora = fin.astimezone(ZONA_MEXICO).strftime("%I:%M %p") if fin and fin.tzinfo else ""
+        lineas.append(f"👤 {nombre} (ID: {uid})\n📅 Vence: {fecha} {hora}")
+    await msg.reply_text("\n\n".join(lineas))
+
+async def cmd_registrar(update, context):
+    msg = update.message
+    if not msg or msg.from_user.id != ADMIN_ID: return
+    try:
+        target = int(context.args[0])
+        fin_mex = datetime.strptime(context.args[1] + " " + context.args[2], "%Y-%m-%d %H:%M").replace(tzinfo=ZONA_MEXICO)
+        dias = int(context.args[3]) if len(context.args) > 3 else 30
+    except Exception:
+        await msg.reply_text("Uso: /registrar ID 2027-01-15 18:30 30\n(ID, fecha que vence, hora México, días que pagó)")
+        return
+    viejo = vip_activos.get(target, {})
+    vip_activos[target] = {"fin": fin_mex.astimezone(timezone.utc), "link": viejo.get("link"), "dias": dias, "bc_id": viejo.get("bc_id") or usuarios.get(target, {}).get("bc_id")}
+    guardado = await guardar_vip_supabase(target)
+    try:
+        if getattr(context, "job_queue", None):
+            for j in context.job_queue.get_jobs_by_name(f"exp_{target}"):
+                j.schedule_removal()
+            segundos = max(1, int((fin_mex - datetime.now(ZONA_MEXICO)).total_seconds()))
+            context.job_queue.run_once(expirar_vip, when=segundos, data=target, name=f"exp_{target}")
+    except Exception as e:
+        print(e)
+    aviso = "💾 Guardado en Supabase ✅" if guardado else "⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame"
+    await msg.reply_text(f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin_mex)} {fin_mex.strftime('%I:%M %p')} hora México\n{aviso}\nSin cobrarle ni mandarle link.")
 
 async def botones(update, context):
     q = update.callback_query
@@ -318,11 +439,11 @@ async def agregar_vip(context, target_id, dias, query=None):
     if viejo:
         try: await context.bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID, invite_link=viejo)
         except Exception: pass
-    fin = datetime.now() + timedelta(days=dias)
+    fin = datetime.now(timezone.utc) + timedelta(days=dias)
     fecha_texto = formatear_fecha(fin)
     error_link = None
     try:
-        link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"VIP {target_id} {dias}d")
+        link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now(timezone.utc) + timedelta(hours=24), name=f"VIP {target_id} {dias}d")
         texto_link = link_obj.invite_link
         vip_activos[target_id] = {"fin": fin, "link": texto_link, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
     except Exception as e:
@@ -330,8 +451,10 @@ async def agregar_vip(context, target_id, dias, query=None):
         error_link = str(e)
         texto_link = "No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
         vip_activos[target_id] = {"fin": fin, "link": None, "dias": dias, "bc_id": usuarios.get(target_id, {}).get("bc_id")}
+    guardado = await guardar_vip_supabase(target_id)
     await enviar_a_cliente(context, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, False), disable_web_page_preview=True)
-    texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado"
+    aviso_guardado = "💾 Guardado en Supabase ✅" if guardado else "⚠️ NO SE GUARDÓ EN SUPABASE ⚠️\nRegístralo manual con /registrar y avísame"
+    texto_confirm = f"✅ Agregado {target_id} por {texto_dias(dias)}.\n📅 Termina: {fecha_texto}\n🔗 acceso enviado\n{aviso_guardado}"
     if error_link: texto_confirm += f"\n⚠️ OJO link falló: {error_link}"
     if query and query.message:
         try:
@@ -358,13 +481,13 @@ async def reenviar_link_vip(context, target_id, query=None):
     datos = vip_activos.get(target_id)
     if not datos:
         try:
-            link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"REENVIO {target_id}")
+            link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now(timezone.utc) + timedelta(hours=24), name=f"REENVIO {target_id}")
             texto_link = link_obj.invite_link
         except Exception as e:
             await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
             return
         await enviar_a_cliente(context, target_id, f"🎉 ¡YUJUU, AMOR! ¡Aquí tienes tu nuevo enlace! 😈💋\n\n👇 ¡Aquí tienes tu enlace para entrar a mi Grupo VIP!\n\n🔗 {texto_link}\n\n⚠️ IMPORTANTE:\n\n* El enlace solo se puede utilizar UNA SOLA VEZ.\n* Tienes 24 horas para utilizarlo.\n* Si el enlace vence, escribe “LINK” para solicitar uno nuevo.\n\n💜 ¡Disfruta mucho tu estancia en mi VIP, amor! 😘🎀\n\nMich Ivy 💋", disable_web_page_preview=True)
-        await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada, bot reiniciado).", None)
+        await enviar_seguro(context.bot, ADMIN_ID, f"✅ Reenviado link a {target_id} (sin fecha guardada).", None)
         return
     fin = datos.get("fin"); dias = datos.get("dias", 30); viejo = datos.get("link")
     if viejo:
@@ -372,12 +495,13 @@ async def reenviar_link_vip(context, target_id, query=None):
         except Exception: pass
     fecha_texto = formatear_fecha(fin) if fin else "fecha guardada"
     try:
-        link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now() + timedelta(hours=24), name=f"REENVIO {target_id}")
+        link_obj = await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID, member_limit=1, expire_date=datetime.now(timezone.utc) + timedelta(hours=24), name=f"REENVIO {target_id}")
         texto_link = link_obj.invite_link
         vip_activos[target_id]["link"] = texto_link
     except Exception as e:
         await enviar_seguro(context.bot, ADMIN_ID, f"❌ No pude reenviar link a {target_id}: {e}", None)
         return
+    await guardar_vip_supabase(target_id)
     await enviar_a_cliente(context, target_id, mensaje_ya_eres_vip(dias, fecha_texto, texto_link, True), disable_web_page_preview=True)
     texto_confirm = f"✅ Reenviado link a {target_id}.\n📅 Su VIP sigue venciendo el: {fecha_texto}\n🔗 nuevo acceso enviado - NO se le cobró de nuevo"
     if query and query.message:
@@ -409,16 +533,20 @@ async def hacer_vencimiento(bot, target_id):
         await enviar_a_cliente_bot(bot, target_id, TEXTO_VENCIDO)
         await enviar_seguro(bot, ADMIN_ID, f"⏰ VIP vencido de {target_id}.\nLink revocado y eliminado del grupo.", None)
         vip_activos.pop(target_id, None)
+        await borrar_vip_supabase(target_id)
     except Exception as e:
         print(f"Error vencimiento: {e}")
 
 async def expirar_vip(context):
     await hacer_vencimiento(context.bot, context.job.data)
 async def revision_diaria(context):
-    ahora = datetime.now()
+    ahora = datetime.now(timezone.utc)
     for uid, datos in list(vip_activos.items()):
         try:
-            if ahora >= datos.get("fin"):
+            fin = datos.get("fin")
+            if fin and fin.tzinfo is None:
+                fin = fin.replace(tzinfo=timezone.utc)
+            if fin and ahora >= fin:
                 await hacer_vencimiento(context.bot, uid)
         except Exception: pass
 
@@ -426,7 +554,11 @@ async def procesar_texto_cliente(context, uid, nombre, texto, msg_photo, respond
     texto_norm = normalizar(texto)
     usuarios.setdefault(uid, {"nombre": nombre, "estado": "menu", "ultimo_tema": "vip"})
     usuarios[uid]["nombre"] = nombre
-    if bc_id: usuarios[uid]["bc_id"] = bc_id
+    if bc_id:
+        usuarios[uid]["bc_id"] = bc_id
+        if uid in vip_activos and vip_activos[uid].get("bc_id") != bc_id:
+            vip_activos[uid]["bc_id"] = bc_id
+            await guardar_vip_supabase(uid)
     if es_sticker:
         await responder_func(texto_info_general(), None)
         return
@@ -529,8 +661,14 @@ async def recibir_business(update, context):
     await procesar_texto_cliente(context, user.id, user.first_name, texto, bool(fotos), responder, es_sticker=es_sticker, photo_file_id=photo_file_id, bc_id=bc_id)
 
 async def al_iniciar(app):
+    cargados = 0
     try:
-        await app.bot.send_message(chat_id=ADMIN_ID, text="✅ Bot reiniciado y vivo - ya responde")
+        cargados = await cargar_vip_supabase(app)
+    except Exception as e:
+        print(f"No pude cargar Supabase: {e}")
+    aviso_clave = "" if SUPABASE_KEY else "\n⚠️⚠️ FALTA SUPABASE_KEY EN RENDER, NO SE ESTÁ GUARDANDO NADA ⚠️⚠️"
+    try:
+        await app.bot.send_message(chat_id=ADMIN_ID, text=f"✅ Bot reiniciado y vivo - ya responde\n💾 VIP en memoria: {cargados}{aviso_clave}")
     except Exception as e:
         print(f"No pude avisar reinicio: {e}")
 
@@ -552,6 +690,8 @@ def main():
         app.add_handler(TypeHandler(Update, wrapper_business))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("ping", cmd_ping))
+    app.add_handler(CommandHandler("lista", cmd_lista))
+    app.add_handler(CommandHandler("registrar", cmd_registrar))
     app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     try:
         if getattr(app, "job_queue", None):
