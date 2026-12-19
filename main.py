@@ -36,6 +36,31 @@ usuarios = {}
 vip_activos = {}
 dias_borrador = {}
 
+# ===== LOS 55 QUE YA PAGARON - se registran solos al prender =====
+VIP_SEMILLA = [
+    (2075558298, "2027-01-14"), (6884053773, "2027-01-14"),
+    (8808890380, "2027-01-16"), (5296689543, "2027-01-16"), (5045004673, "2027-01-16"),
+    (7619825175, "2027-01-16"), (5350106984, "2027-01-16"), (2022991019, "2027-01-16"),
+    (7630298223, "2027-01-16"), (8843562528, "2027-01-16"), (5458118958, "2027-01-16"),
+    (7889022623, "2027-01-16"), (5365848234, "2027-01-16"),
+    (6074276881, "2027-01-17"), (6069781068, "2027-01-17"), (7663243695, "2027-01-17"),
+    (1599865613, "2027-01-17"), (1425420111, "2027-01-17"), (6487729397, "2027-01-17"),
+    (5941843704, "2027-01-17"), (387924301, "2027-01-17"), (1008070446, "2027-01-17"),
+    (5060435059, "2027-01-17"), (1690691438, "2027-01-17"), (7420182979, "2027-01-17"),
+    (1605360137, "2027-01-17"), (6575557657, "2027-01-17"), (6648974768, "2027-01-17"),
+    (1606501093, "2027-01-17"), (9011311133, "2027-01-17"), (7212771754, "2027-01-17"),
+    (8692043450, "2027-01-17"), (1597662973, "2027-01-17"), (7250145893, "2027-01-17"),
+    (8998483214, "2027-01-17"), (1524471817, "2027-01-17"), (1705391829, "2027-01-17"),
+    (6511925353, "2027-01-17"), (1839070137, "2027-01-17"), (8109641585, "2027-01-17"),
+    (6789155734, "2027-01-17"), (6660059713, "2027-01-17"),
+    (670107648, "2027-01-18"), (7860348698, "2027-01-18"), (7474911241, "2027-01-18"),
+    (7887440033, "2027-01-18"), (6089392529, "2027-01-18"), (8445601549, "2027-01-18"),
+    (7309739584, "2027-01-18"), (5389636677, "2027-01-18"), (5519556297, "2027-01-18"),
+    (6843106891, "2027-01-18"), (6573156610, "2027-01-18"), (6619663320, "2027-01-18"),
+    (7601381090, "2027-01-18"),
+]
+# ===== FIN SEMILLA =====
+
 CLABE = "014470140190434923"
 TARJETA = "4915669550533218"
 PP_LINK = "https://www.pay" + "pal.me/soyandiwin"
@@ -135,6 +160,31 @@ async def cargar_vip_supabase(app):
             print(f"Error cargando VIP {fila}: {e}", flush=True)
     print(f"Supabase: {cargados} VIP cargados", flush=True)
     return cargados
+
+async def sembrar_vip(app):
+    """Registra solos los 55 que ya pagaron. No duplica, no revive vencidos."""
+    ahora_mex = datetime.now(ZONA_MEXICO)
+    nuevos = 0
+    fallos = 0
+    for uid, fecha in VIP_SEMILLA:
+        if uid in vip_activos:
+            continue
+        fin_mex = datetime.strptime(fecha + " 23:59", "%Y-%m-%d %H:%M").replace(tzinfo=ZONA_MEXICO)
+        if fin_mex <= ahora_mex:
+            continue
+        vip_activos[uid] = {"fin": fin_mex.astimezone(timezone.utc), "link": None, "dias": 30, "bc_id": usuarios.get(uid, {}).get("bc_id")}
+        if await guardar_vip_supabase(uid):
+            nuevos += 1
+        else:
+            fallos += 1
+        try:
+            if getattr(app, "job_queue", None):
+                segundos = max(1, int((fin_mex - ahora_mex).total_seconds()))
+                app.job_queue.run_once(expirar_vip, when=segundos, data=uid, name=f"exp_{uid}")
+        except Exception as e:
+            print(f"Error programando {uid}: {e}", flush=True)
+    print(f"Semilla: {nuevos} nuevos, {fallos} fallos, total {len(vip_activos)}", flush=True)
+    return nuevos, fallos
 # ===== FIN MEMORIA =====
 
 def teclado_dias(target, borrador):
@@ -325,7 +375,9 @@ async def cmd_lista(update, context):
         fecha = formatear_fecha(fin) if fin else "sin fecha"
         hora = fin.astimezone(ZONA_MEXICO).strftime("%I:%M %p") if fin and fin.tzinfo else ""
         lineas.append(f"👤 {nombre} (ID: {uid})\n📅 Vence: {fecha} {hora}")
-    await msg.reply_text("\n\n".join(lineas))
+    texto = "\n\n".join(lineas)
+    for i in range(0, len(texto), 3500):
+        await msg.reply_text(texto[i:i+3500])
 
 async def cmd_registrar(update, context):
     msg = update.message
@@ -662,26 +714,32 @@ async def recibir_business(update, context):
 
 async def al_iniciar(app):
     cargados = 0
+    nuevos = 0
+    fallos = 0
     try:
         cargados = await cargar_vip_supabase(app)
     except Exception as e:
         print(f"No pude cargar Supabase: {e}", flush=True)
-    aviso_clave = "" if SUPABASE_KEY else "\n⚠️⚠️ FALTA SUPABASE_KEY EN RENDER, NO SE ESTÁ GUARDANDO NADA ⚠️⚠️"
     try:
-        await app.bot.send_message(chat_id=ADMIN_ID, text=f"✅ Bot reiniciado y vivo - ya responde\n💾 VIP en memoria: {cargados}{aviso_clave}")
+        nuevos, fallos = await sembrar_vip(app)
+    except Exception as e:
+        print(f"No pude sembrar VIP: {e}", flush=True)
+    aviso_clave = "" if SUPABASE_KEY else "\n⚠️⚠️ FALTA SUPABASE_KEY EN RENDER, NO SE ESTÁ GUARDANDO NADA ⚠️⚠️"
+    aviso_fallos = f"\n⚠️⚠️ {fallos} NO SE GUARDARON EN SUPABASE ⚠️⚠️" if fallos else ""
+    try:
+        await app.bot.send_message(chat_id=ADMIN_ID, text=f"✅ Bot reiniciado y vivo - ya responde\n💾 VIP en memoria: {len(vip_activos)}\n🌱 Registrados solos ahorita: {nuevos}{aviso_clave}{aviso_fallos}")
     except Exception as e:
         print(f"No pude avisar reinicio: {e}", flush=True)
 
 def main():
     threading.Thread(target=run_web, daemon=True).start()
     app = Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
-    # PRIMERO botones y comandos, AL FINAL business. No cambiar el orden.
+    # ORDEN QUE NO SE TOCA: botones, comandos, clientes business, mensajes normales.
     app.add_handler(CallbackQueryHandler(botones))
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("ping", cmd_ping))
     app.add_handler(CommandHandler("lista", cmd_lista))
     app.add_handler(CommandHandler("registrar", cmd_registrar))
-    app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     if TIENE_BUSINESS:
         app.add_handler(BusinessMessageHandler(recibir_business))
         if TIENE_CONEXION:
@@ -694,6 +752,7 @@ def main():
             if getattr(update, "business_message", None):
                 await recibir_business(update, context)
         app.add_handler(TypeHandler(Update, wrapper_business))
+    app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO | filters.Sticker.ALL, recibir_mensaje))
     try:
         if getattr(app, "job_queue", None):
             app.job_queue.run_daily(revision_diaria, time=dt_time(hour=6, minute=0, second=0), name="revision_diaria")
