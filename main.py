@@ -143,20 +143,21 @@ async def avisar_admin(context,uid,nombre,motivo,texto_cliente,photo_file_id=Non
  boton=[InlineKeyboardButton("💬 ABRIR CHAT",url=url_chat)]
  if es_link:
   kb=InlineKeyboardMarkup([boton,[InlineKeyboardButton("🔗 REENVIAR LINK - VIP",callback_data=f"reenviar_link_{uid}")],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")]])
-  await enviar_seguro(context.bot,ADMIN_ID,f"🔔 {motivo}\n\n{linea}\n💬 {texto_cliente}",kb);return
- if es_vip_pago:
+ elif es_vip_pago:
   kb=InlineKeyboardMarkup([boton,[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")],[InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP",callback_data=f"agregar_dias_{uid}")]])
-  texto=f"🔔 {motivo}\n\n{linea}\n💬 {texto_cliente}"
-  if photo_file_id:
-   try: await context.bot.send_photo(chat_id=ADMIN_ID,photo=photo_file_id,caption=texto,reply_markup=kb);return
-   except Exception: pass
-  await enviar_seguro(context.bot,ADMIN_ID,texto,kb)
  else:
-  texto=f"🔔 {motivo}\n\n{linea}\n💬 {texto_cliente}"
-  if photo_file_id:
-   try: await context.bot.send_photo(chat_id=ADMIN_ID,photo=photo_file_id,caption=texto,reply_markup=InlineKeyboardMarkup([boton]));return
-   except Exception: pass
-  await enviar_seguro(context.bot,ADMIN_ID,texto,InlineKeyboardMarkup([boton]))
+  kb=InlineKeyboardMarkup([boton])
+ texto=f"🔔 {motivo}\n\n{linea}\n💬 {texto_cliente}"
+ if photo_file_id:
+  try: await context.bot.send_photo(chat_id=ADMIN_ID,photo=photo_file_id,caption=texto,reply_markup=kb);return
+  except Exception as e: print(f"avisar_admin foto+botones {uid}: {e}",flush=True)
+  try: await context.bot.send_photo(chat_id=ADMIN_ID,photo=photo_file_id,caption=texto);return
+  except Exception as e: print(f"avisar_admin foto sola {uid}: {e}",flush=True)
+ try: await context.bot.send_message(chat_id=ADMIN_ID,text=texto,reply_markup=kb);return
+ except Exception as e: print(f"avisar_admin texto+botones {uid}: {e}",flush=True)
+ try: await context.bot.send_message(chat_id=ADMIN_ID,text=texto);return
+ except Exception as e: print(f"avisar_admin texto solo {uid}: {e}",flush=True)
+ await context.bot.send_message(chat_id=ADMIN_ID,text=f"🔔 {motivo}\n{linea}\n💬 {texto_cliente}")
 async def editar_pantalla_dias(q,t,b):
  try:
   if getattr(q.message,"photo",None) or getattr(q.message,"caption",None): await q.edit_message_caption(caption=texto_dias_pantalla(t,b),reply_markup=teclado_dias(t,b))
