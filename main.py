@@ -174,6 +174,16 @@ async def start(update,context):
  await enviar_seguro(msg.bot,msg.chat_id,texto_info_general(),None)
 async def cmd_ping(update,context):
  if update.message: await update.message.reply_text("✅ Bot vivo y respondiendo")
+async def cmd_agregar(update,context):
+ msg=update.message
+ if not msg or msg.from_user.id!=ADMIN_ID: return
+ try:
+  target=int(context.args[0]);dias=int(context.args[1]) if len(context.args)>1 else 30
+  if dias<=0 or dias>365: raise ValueError
+ except Exception: await msg.reply_text("Uso: /agregar ID 30\nEjemplo: /agregar 1395864758 30");return
+ await agregar_vip(context,target,dias,None)
+ link=vip_activos.get(target,{}).get("link")
+ if link: await msg.reply_text(f"🔗 Link de respaldo de {target}:\n{link}\n\nSi no le llegó solo, cópiaselo tú en su chat.")
 async def cmd_lista(update,context):
  msg=update.message
  if not msg or msg.from_user.id!=ADMIN_ID: return
@@ -411,6 +421,7 @@ def main():
  app=Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
  app.add_handler(CallbackQueryHandler(botones))
  app.add_handler(CommandHandler("start",start));app.add_handler(CommandHandler("ping",cmd_ping))
+ app.add_handler(CommandHandler("agregar",cmd_agregar))
  app.add_handler(CommandHandler("lista",cmd_lista));app.add_handler(CommandHandler("registrar",cmd_registrar))
  if TIENE_BUSINESS:
   app.add_handler(BusinessMessageHandler(recibir_business))
