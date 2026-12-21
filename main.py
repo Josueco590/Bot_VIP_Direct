@@ -2,7 +2,7 @@ import os,threading,unicodedata,re,json,asyncio,urllib.request
 from datetime import datetime,timedelta,time as dt_time,timezone
 from zoneinfo import ZoneInfo
 from flask import Flask
-from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup
+from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup,MessageEntity,User
 from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,filters,TypeHandler
 from telegram.constants import ParseMode
 try:
@@ -139,14 +139,16 @@ async def obtener_username(context,uid):
 async def avisar_admin(context,uid,nombre,motivo,texto_cliente,photo_file_id=None,es_vip_pago=False,es_link=False):
  username=await obtener_username(context,uid)
  linea=f"👤 {nombre} (@{username}) (ID: {uid})" if username else f"👤 {nombre} (ID: {uid})"
- url_chat=f"https://t.me/{username}" if username else f"tg://user?id={uid}"
- boton=[InlineKeyboardButton("💬 ABRIR CHAT",url=url_chat)]
+ filas=[]
+ if username: filas.append([InlineKeyboardButton("💬 ABRIR CHAT",url=f"https://t.me/{username}")])
+ else: filas.append([InlineKeyboardButton("💬 ABRIR CHAT",callback_data=f"abrir_chat_{uid}")])
  if es_link:
-  kb=InlineKeyboardMarkup([boton,[InlineKeyboardButton("🔗 REENVIAR LINK - VIP",callback_data=f"reenviar_link_{uid}")],[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")]])
+  filas.append([InlineKeyboardButton("🔗 REENVIAR LINK - VIP",callback_data=f"reenviar_link_{uid}")])
+  filas.append([InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")])
  elif es_vip_pago:
-  kb=InlineKeyboardMarkup([boton,[InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")],[InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP",callback_data=f"agregar_dias_{uid}")]])
- else:
-  kb=InlineKeyboardMarkup([boton])
+  filas.append([InlineKeyboardButton("✅ AGREGAR 1 MES - VIP",callback_data=f"agregar_1mes_{uid}")])
+  filas.append([InlineKeyboardButton("📅 AGREGAR OTROS DÍAS - VIP",callback_data=f"agregar_dias_{uid}")])
+ kb=InlineKeyboardMarkup(filas)
  texto=f"🔔 {motivo}\n\n{linea}\n💬 {texto_cliente}"
  if photo_file_id:
   try: await context.bot.send_photo(chat_id=ADMIN_ID,photo=photo_file_id,caption=texto,reply_markup=kb);return
@@ -213,6 +215,11 @@ async def botones(update,context):
  except Exception: pass
  data=q.data or ""
  try:
+  if data.startswith("abrir_chat_"):
+   t=int(data[11:]);nombre=usuarios.get(t,{}).get("nombre","Cliente")
+   texto=f"👤 {nombre} (ID: {t})\n\n👆 Pícale a su nombre para abrir su chat"
+   await context.bot.send_message(chat_id=q.message.chat_id,text=texto,entities=[MessageEntity(type=MessageEntity.TEXT_MENTION,offset=3,length=len(nombre),user=User(id=t,first_name=nombre,is_bot=False))])
+   return
   if data.startswith("dias_d_"):
    p=data.split("_");t=int(p[2]);actual=dias_borrador.get(t,"")
    if len(actual)>=3 or (actual=="" and p[3]=="0") or int(actual+p[3])>365: return
