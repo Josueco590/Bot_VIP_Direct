@@ -3,7 +3,7 @@ from datetime import datetime,timedelta,time as dt_time,timezone
 from zoneinfo import ZoneInfo
 from flask import Flask
 from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup,MessageEntity,User
-from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,ChatMemberHandler,filters,TypeHandler
+from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,filters,TypeHandler
 from telegram.constants import ParseMode
 try:
  from telegram.ext import BusinessMessageHandler,BusinessConnectionHandler
@@ -21,9 +21,9 @@ def home(): return "Bot VIP Directo - Live",200
 def run_web(): app_web.run(host="0.0.0.0",port=int(os.environ.get("PORT","10000")))
 usuarios={};vip_activos={};dias_borrador={};proceso={}
 VIP_SEMILLA=[(2075558298,"2027-01-14"),(6884053773,"2027-01-14"),(8808890380,"2027-01-16"),(5296689543,"2027-01-16"),(5045004673,"2027-01-16"),(7619825175,"2027-01-16"),(5350106984,"2027-01-16"),(2022991019,"2027-01-16"),(7630298223,"2027-01-16"),(8843562528,"2027-01-16"),(5458118958,"2027-01-16"),(7889022623,"2027-01-16"),(5365848234,"2027-01-16"),(6074276881,"2027-01-17"),(6069781068,"2027-01-17"),(7663243695,"2027-01-17"),(1599865613,"2027-01-17"),(1425420111,"2027-01-17"),(6487729397,"2027-01-17"),(5941843704,"2027-01-17"),(387924301,"2027-01-17"),(1008070446,"2027-01-17"),(5060435059,"2027-01-17"),(1690691438,"2027-01-17"),(7420182979,"2027-01-17"),(1605360137,"2027-01-17"),(6575557657,"2027-01-17"),(6648974768,"2027-01-17"),(1606501093,"2027-01-17"),(9011311133,"2027-01-17"),(7212771754,"2027-01-17"),(8692043450,"2027-01-17"),(1597662973,"2027-01-17"),(7250145893,"2027-01-17"),(8998483214,"2027-01-17"),(1524471817,"2027-01-17"),(1705391829,"2027-01-17"),(6511925353,"2027-01-17"),(1839070137,"2027-01-17"),(8109641585,"2027-01-17"),(6789155734,"2027-01-17"),(6660059713,"2027-01-17"),(670107648,"2027-01-18"),(7860348698,"2027-01-18"),(7474911241,"2027-01-18"),(7887440033,"2027-01-18"),(6089392529,"2027-01-18"),(8445601549,"2027-01-18"),(7309739584,"2027-01-18"),(5389636677,"2027-01-18"),(5519556297,"2027-01-18"),(6843106891,"2027-01-18"),(6573156610,"2027-01-18"),(6619663320,"2027-01-18"),(7601381090,"2027-01-18")]
-CLABE="014470140190434923";TARJETA="4915669550533218"
+CLABE="072580013630684522";TARJETA="4915669550533218"
 PP_LINK="https://www.pay"+"pal.me/soyandiwin";REM_LINK="https://remit.ly/pay/michelleh9002"
-BANCO_NOMBRE="Sant"+"ander";TIENDA_NOMBRE="OX"+"XO";REM_NOMBRE="Rem"+"itly";PP_NOMBRE="Pay"+"Pal"
+BANCO_NOMBRE="Ban"+"orte";TIENDA_NOMBRE="OX"+"XO";REM_NOMBRE="Rem"+"itly";PP_NOMBRE="Pay"+"Pal"
 MESES_ES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
 ZONA_MEXICO=ZoneInfo("America/Mexico_City")
 CORTE_PROMO=datetime(2026,12,25,1,0,0,tzinfo=ZONA_MEXICO)
@@ -201,27 +201,13 @@ async def cmd_registrar(update,context):
  try:
   target=int(context.args[0]);fin=datetime.strptime(context.args[1]+" "+context.args[2],"%Y-%m-%d %H:%M").replace(tzinfo=ZONA_MEXICO);dias=int(context.args[3]) if len(context.args)>3 else 30
  except Exception: await msg.reply_text("Uso: /registrar ID 2027-01-15 18:30 30");return
- proceso.pop(target,None)
  viejo=vip_activos.get(target,{})
- if viejo.get("link"):
-  try: await context.bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID,invite_link=viejo["link"])
-  except Exception: pass
- vip_activos[target]={"fin":fin.astimezone(timezone.utc),"link":None,"dias":dias,"bc_id":viejo.get("bc_id") or usuarios.get(target,{}).get("bc_id")}
- error=None
- try:
-  link=(await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID,member_limit=1,expire_date=datetime.now(timezone.utc)+timedelta(hours=24),name=f"VIP {target} {dias}d")).invite_link
-  vip_activos[target]["link"]=link
- except Exception as e:
-  error=str(e);link="No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
+ vip_activos[target]={"fin":fin.astimezone(timezone.utc),"link":viejo.get("link"),"dias":dias,"bc_id":viejo.get("bc_id") or usuarios.get(target,{}).get("bc_id")}
  guardado=await guardar_vip_supabase(target)
- await enviar_a_cliente(context,target,mensaje_ya_eres_vip(dias,formatear_fecha(fin),link,False),disable_web_page_preview=True)
  if getattr(context,"job_queue",None):
   for j in context.job_queue.get_jobs_by_name(f"exp_{target}"): j.schedule_removal()
   context.job_queue.run_once(expirar_vip,when=max(1,int((fin-datetime.now(ZONA_MEXICO)).total_seconds())),data=target,name=f"exp_{target}")
- texto=f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin)} {fin.strftime('%I:%M %p')} hora México\n{'💾 Guardado en Supabase ✅' if guardado else '⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame'}\n🔗 acceso enviado"
- if error: texto+=f"\n⚠️ OJO link falló: {error}"
- elif vip_activos[target].get("link"): texto+=f"\n\n🔗 Link de respaldo de {target}:\n{link}\n\nSi no le llegó solo, cópiaselo tú en su chat."
- await msg.reply_text(texto)
+ await msg.reply_text(f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin)} {fin.strftime('%I:%M %p')} hora México\n{'💾 Guardado en Supabase ✅' if guardado else '⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame'}\nSin cobrarle ni mandarle link.")
 async def botones(update,context):
  q=update.callback_query
  if not q: return
@@ -332,24 +318,6 @@ async def ya_esta_en_grupo(context,uid):
   m=await context.bot.get_chat_member(chat_id=GROUP_VIP_ID,user_id=uid)
   return getattr(m,"status","") in ("member","administrator","creator","restricted")
  except Exception: return False
-async def revisar_entrada_grupo(update,context):
- cm=getattr(update,"chat_member",None)
- if not cm or getattr(cm.chat,"id",None)!=GROUP_VIP_ID: return
- viejo=getattr(getattr(cm,"old_chat_member",None),"status","")
- nuevo_miembro=getattr(cm,"new_chat_member",None)
- nuevo=getattr(nuevo_miembro,"status","")
- if viejo not in ("left","kicked") or nuevo not in ("member","restricted"): return
- user=getattr(nuevo_miembro,"user",None)
- if not user or user.id==ADMIN_ID or getattr(user,"is_bot",False): return
- d=vip_activos.get(user.id);fin=d.get("fin") if d else None
- if fin and fin.tzinfo is None: fin=fin.replace(tzinfo=timezone.utc)
- if d and fin and fin>datetime.now(timezone.utc): return
- try: await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID,user_id=user.id)
- except Exception as e: print(f"revisar_entrada_grupo ban {user.id}: {e}",flush=True);return
- try: await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID,user_id=user.id)
- except Exception: pass
- nombre=getattr(user,"first_name","") or ""
- await enviar_seguro(context.bot,ADMIN_ID,f"🚫 Entró al VIP sin estar registrado y lo saqué.\n👤 {nombre} (ID: {user.id})",None)
 def es_link(t): return t=="link" or contiene(t,["se me vencio el link","vencido el link","vencio mi link","vencio el link","no me sirve el link","link vencido","se vencio mi enlace","mi link vencio","quiero otro link","otro link","link nuevo","no pude entrar link"])
 async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es_sticker=False,photo_file_id=None,bc_id=None):
  t=normalizar(texto)
@@ -459,7 +427,6 @@ def main():
  threading.Thread(target=run_web,daemon=True).start()
  app=Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
  app.add_handler(CallbackQueryHandler(botones))
- app.add_handler(ChatMemberHandler(revisar_entrada_grupo,ChatMemberHandler.CHAT_MEMBER))
  app.add_handler(CommandHandler("start",start));app.add_handler(CommandHandler("ping",cmd_ping))
  app.add_handler(CommandHandler("agregar",cmd_agregar))
  app.add_handler(CommandHandler("lista",cmd_lista));app.add_handler(CommandHandler("registrar",cmd_registrar))
@@ -474,5 +441,5 @@ def main():
  app.add_handler(MessageHandler(filters.TEXT|filters.PHOTO|filters.Sticker.ALL,recibir_mensaje))
  if getattr(app,"job_queue",None): app.job_queue.run_daily(revision_diaria,time=dt_time(hour=6,minute=0,second=0),name="revision_diaria")
  print("Bot VIP Directo - Live",flush=True)
- app.run_polling(allowed_updates=["message","business_message","business_connection","edited_business_message","callback_query","chat_member"])
+ app.run_polling(allowed_updates=["message","business_message","business_connection","edited_business_message","callback_query"])
 if __name__=="__main__": main()
