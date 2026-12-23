@@ -3,7 +3,7 @@ from datetime import datetime,timedelta,time as dt_time,timezone
 from zoneinfo import ZoneInfo
 from flask import Flask
 from telegram import Update,InlineKeyboardButton,InlineKeyboardMarkup,MessageEntity,User
-from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,filters,TypeHandler
+from telegram.ext import Application,CommandHandler,MessageHandler,CallbackQueryHandler,ChatMemberHandler,filters,TypeHandler
 from telegram.constants import ParseMode
 try:
  from telegram.ext import BusinessMessageHandler,BusinessConnectionHandler
@@ -201,13 +201,27 @@ async def cmd_registrar(update,context):
  try:
   target=int(context.args[0]);fin=datetime.strptime(context.args[1]+" "+context.args[2],"%Y-%m-%d %H:%M").replace(tzinfo=ZONA_MEXICO);dias=int(context.args[3]) if len(context.args)>3 else 30
  except Exception: await msg.reply_text("Uso: /registrar ID 2027-01-15 18:30 30");return
+ proceso.pop(target,None)
  viejo=vip_activos.get(target,{})
- vip_activos[target]={"fin":fin.astimezone(timezone.utc),"link":viejo.get("link"),"dias":dias,"bc_id":viejo.get("bc_id") or usuarios.get(target,{}).get("bc_id")}
+ if viejo.get("link"):
+  try: await context.bot.revoke_chat_invite_link(chat_id=GROUP_VIP_ID,invite_link=viejo["link"])
+  except Exception: pass
+ vip_activos[target]={"fin":fin.astimezone(timezone.utc),"link":None,"dias":dias,"bc_id":viejo.get("bc_id") or usuarios.get(target,{}).get("bc_id")}
+ error=None
+ try:
+  link=(await context.bot.create_chat_invite_link(chat_id=GROUP_VIP_ID,member_limit=1,expire_date=datetime.now(timezone.utc)+timedelta(hours=24),name=f"VIP {target} {dias}d")).invite_link
+  vip_activos[target]["link"]=link
+ except Exception as e:
+  error=str(e);link="No se pudo crear el link, agrégalo manual desde el grupo. Revisa que el bot sea ADMIN del grupo VIP con permiso de invitar."
  guardado=await guardar_vip_supabase(target)
+ await enviar_a_cliente(context,target,mensaje_ya_eres_vip(dias,formatear_fecha(fin),link,False),disable_web_page_preview=True)
  if getattr(context,"job_queue",None):
   for j in context.job_queue.get_jobs_by_name(f"exp_{target}"): j.schedule_removal()
   context.job_queue.run_once(expirar_vip,when=max(1,int((fin-datetime.now(ZONA_MEXICO)).total_seconds())),data=target,name=f"exp_{target}")
- await msg.reply_text(f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin)} {fin.strftime('%I:%M %p')} hora México\n{'💾 Guardado en Supabase ✅' if guardado else '⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame'}\nSin cobrarle ni mandarle link.")
+ texto=f"✅ Registrado {target}\n📅 Vence: {formatear_fecha(fin)} {fin.strftime('%I:%M %p')} hora México\n{'💾 Guardado en Supabase ✅' if guardado else '⚠️ NO SE GUARDÓ EN SUPABASE ⚠️ avísame'}\n🔗 acceso enviado"
+ if error: texto+=f"\n⚠️ OJO link falló: {error}"
+ elif vip_activos[target].get("link"): texto+=f"\n\n🔗 Link de respaldo de {target}:\n{link}\n\nSi no le llegó solo, cópiaselo tú en su chat."
+ await msg.reply_text(texto)
 async def botones(update,context):
  q=update.callback_query
  if not q: return
@@ -318,6 +332,24 @@ async def ya_esta_en_grupo(context,uid):
   m=await context.bot.get_chat_member(chat_id=GROUP_VIP_ID,user_id=uid)
   return getattr(m,"status","") in ("member","administrator","creator","restricted")
  except Exception: return False
+async def revisar_entrada_grupo(update,context):
+ cm=getattr(update,"chat_member",None)
+ if not cm or getattr(cm.chat,"id",None)!=GROUP_VIP_ID: return
+ viejo=getattr(getattr(cm,"old_chat_member",None),"status","")
+ nuevo_miembro=getattr(cm,"new_chat_member",None)
+ nuevo=getattr(nuevo_miembro,"status","")
+ if viejo not in ("left","kicked") or nuevo not in ("member","restricted"): return
+ user=getattr(nuevo_miembro,"user",None)
+ if not user or user.id==ADMIN_ID or getattr(user,"is_bot",False): return
+ d=vip_activos.get(user.id);fin=d.get("fin") if d else None
+ if fin and fin.tzinfo is None: fin=fin.replace(tzinfo=timezone.utc)
+ if d and fin and fin>datetime.now(timezone.utc): return
+ try: await context.bot.ban_chat_member(chat_id=GROUP_VIP_ID,user_id=user.id)
+ except Exception as e: print(f"revisar_entrada_grupo ban {user.id}: {e}",flush=True);return
+ try: await context.bot.unban_chat_member(chat_id=GROUP_VIP_ID,user_id=user.id)
+ except Exception: pass
+ nombre=getattr(user,"first_name","") or ""
+ await enviar_seguro(context.bot,ADMIN_ID,f"🚫 Entró al VIP sin estar registrado y lo saqué.\n👤 {nombre} (ID: {user.id})",None)
 def es_link(t): return t=="link" or contiene(t,["se me vencio el link","vencido el link","vencio mi link","vencio el link","no me sirve el link","link vencido","se vencio mi enlace","mi link vencio","quiero otro link","otro link","link nuevo","no pude entrar link"])
 async def procesar_texto_cliente(context,uid,nombre,texto,msg_photo,responder,es_sticker=False,photo_file_id=None,bc_id=None):
  t=normalizar(texto)
@@ -427,6 +459,7 @@ def main():
  threading.Thread(target=run_web,daemon=True).start()
  app=Application.builder().token(BOT_TOKEN).post_init(al_iniciar).build()
  app.add_handler(CallbackQueryHandler(botones))
+ app.add_handler(ChatMemberHandler(revisar_entrada_grupo,ChatMemberHandler.CHAT_MEMBER))
  app.add_handler(CommandHandler("start",start));app.add_handler(CommandHandler("ping",cmd_ping))
  app.add_handler(CommandHandler("agregar",cmd_agregar))
  app.add_handler(CommandHandler("lista",cmd_lista));app.add_handler(CommandHandler("registrar",cmd_registrar))
@@ -441,5 +474,5 @@ def main():
  app.add_handler(MessageHandler(filters.TEXT|filters.PHOTO|filters.Sticker.ALL,recibir_mensaje))
  if getattr(app,"job_queue",None): app.job_queue.run_daily(revision_diaria,time=dt_time(hour=6,minute=0,second=0),name="revision_diaria")
  print("Bot VIP Directo - Live",flush=True)
- app.run_polling(allowed_updates=["message","business_message","business_connection","edited_business_message","callback_query"])
+ app.run_polling(allowed_updates=["message","business_message","business_connection","edited_business_message","callback_query","chat_member"])
 if __name__=="__main__": main()
